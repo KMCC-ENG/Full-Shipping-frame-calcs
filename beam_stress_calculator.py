@@ -7,8 +7,10 @@ positive; internal bending moment is sagging positive. Stress is |M| / Z.
 The analysis engine can be imported independently of the user interface.
 """
 from __future__ import annotations
+from decimal_inputs import begin_fields, decimal_field, has_errors
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from decimal import Decimal, localcontext
 from html import escape
 import bisect
 import math
@@ -139,6 +141,12 @@ class Solution:
     def at(self, x, quantity="moment", side="right"):
         t = min(1.0, max(0.0, float(x) / self.beam.length))
         edges = [p.right for p in self.pieces]
+        # A physical station and its normalized representation can differ
+        # by a rounding step. Keep the requested side of the discontinuity.
+        j = bisect.bisect_left(edges, t)
+        closest = min(edges[max(0, j - 1):j + 1], key=lambda edge: abs(edge - t))
+        if abs(closest - t) <= 4 * math.ulp(1.0):
+            t = closest
         i = bisect.bisect_left(edges, t) if side == "left" else bisect.bisect_right(edges, t)
         p = self.pieces[min(i, len(self.pieces) - 1)]
         value = float(p.polynomials[quantity](t))
@@ -178,94 +186,181 @@ def validate(beam: Beam, loads: list[Load]):
         raise ValueError("The distance between the outermost load positions exceeds the numerical range.")
 
 
-def bracket(t, position, order):
-    return max(float(t) - position, 0.0) ** order
+def _station_loads(beam, loads):
+    """Coalesce arithmetic roundoff only, without an engineering clearance tolerance."""
+    tol = 4 * math.ulp(beam.length)
+    stations = [0.0, beam.a, beam.b, beam.length]
 
+    def snap(x):
+        i = bisect.bisect_left(stations, x)
+        for index in (i, i - 1):
+            if 0 <= index < len(stations) and abs(stations[index] - x) <= tol:
+                return stations[index]
+        stations.insert(i, x)
+        return x
 
-def integrated_terms(terms, t, integrations):
-    value = 0.0
-    for position, order, coefficient in terms:
-        multiplier = math.factorial(order) / math.factorial(order + integrations)
-        value += coefficient * multiplier * bracket(t, position, order + integrations)
-    return value
-
-
-def active_polynomial(terms, middle, integrations=0):
-    result = Poly([0.0])
-    for position, order, coefficient in terms:
-        if middle > position:
-            multiplier = math.factorial(order) / math.factorial(order + integrations)
-            result += coefficient * multiplier * Poly([-position, 1.0]) ** (order + integrations)
+    # Use the same stations regardless of the order of the entered forces.
+    positions = sorted({x for load in loads for x in (load.start, load.finish)})
+    coordinates = {x: snap(x) for x in positions}
+    result = []
+    for load in loads:
+        start = coordinates[load.start]
+        end = coordinates[load.finish] if load.kind == "uniform" else None
+        if end is not None and end <= start:
+            raise ValueError(f"{load.name}: the uniform load is too narrow to resolve. "
+                             "Use a point load for a concentrated force.")
+        result.append(replace(load, start=start, end=end))
     return result
 
 
-def solve_beam(beam: Beam, loads: list[Load]) -> Solution:
-    """Solve six equilibrium/compatibility equations; no equal-reaction shortcut.
+def _decimal(value):
+    return Decimal(str(value))
 
-    Unknowns are [R_A L, R_B L, C_A, C_B, K1, K0]. Normalized t=x/L
-    avoids powers of a long dimensional beam length in the linear system.
-    EI*theta/L = integral(M dt)+K1; EI*v/L² = integral²(M dt)+K1*t+K0.
+
+def integrated_terms(terms, t, integrations):
+    """Integrate the active moment terms from zero in the normalized coordinate."""
+    value = 0
+    for position, order, coefficient in terms:
+        if t > position:
+            power = order + integrations
+            value += (coefficient * math.factorial(order) * (t-position)**power
+                      / math.factorial(power))
+    return value
+
+
+def _intervals(beam, edges, events, k1, k0, noise):
+    """Propagate section forces and the integrated elastic curve between stations.
+
+    At the left boundary apply steps in moment, shear × L and q × L²/2.
+    Use local powers of (t-left) to avoid subtracting large terms for a
+    short uniform load. Endpoints and results remain in the original units.
     """
+    moment = shear_l = half_q_l2 = Decimal(0)
+    rotation, displacement = k1, k0  # scaled by EI/L and EI/L²
+    length, rigidity = _decimal(beam.length), _decimal(beam.ei)
+    pieces = []
+    for start, end in zip(edges, edges[1:]):
+        left, right = float(start), float(end)
+        if right <= left:
+            raise ValueError("Load or clamp positions cannot be distinguished at this tube length.")
+        moment += events.get((start, 0), 0)
+        shear_l += events.get((start, 1), 0)
+        half_q_l2 += events.get((start, 2), 0)
+        # Remove decimal arithmetic remnants after cancelling equal actions.
+        moment, shear_l, half_q_l2, rotation, displacement = (
+            Decimal(0) if abs(v) <= noise else v
+            for v in (moment, shear_l, half_q_l2, rotation, displacement)
+        )
+        h = end - start
+        # Preserve both endpoints of very short intervals when converting
+        # exact decimal stations to floating-point plot coordinates.
+        ratio = h / Decimal.from_float(right - left)
+
+        def curve(coefficients, factor=1):
+            values = [float(value * factor * ratio**power)
+                      for power, value in enumerate(coefficients)]
+            if not all(math.isfinite(v) for v in values):
+                raise ValueError("The beam response exceeds the numerical range.")
+            return Poly(values, domain=[0., 1.], window=[-left, 1.-left])
+
+        m = curve([moment, shear_l, half_q_l2])
+        v = curve([shear_l, 2*half_q_l2], 1/length)
+        theta = curve([rotation, moment, shear_l/2, half_q_l2/3], length/rigidity)
+        defl = curve([displacement, rotation, moment/2, shear_l/6, half_q_l2/12],
+                     length**2/rigidity)
+        pieces.append(Piece(left, right, {"moment": m, "shear": v,
+                                         "rotation": theta, "deflection": defl,
+                                         "stress": m / beam.modulus}))
+        displacement += h*(rotation + h*(moment/2 + h*(shear_l/6 + h*half_q_l2/12)))
+        rotation += h*(moment + h*(shear_l/2 + h*half_q_l2/3))
+        moment += h*(shear_l + h*half_q_l2)
+        shear_l += 2*h*half_q_l2
+    return pieces
+
+
+def solve_beam(beam: Beam, loads: list[Load]) -> Solution:
+    """Solve the fixed-support system, then check the returned numeric fields."""
     validate(beam, loads)
-    active = [load for load in loads if load.force != 0.0]
-    L = beam.length
-    a, b = beam.a / L, beam.b / L
-    on_tube, end_transfers = loads_on_tube(L, active)
+    active = _station_loads(beam, [load for load in loads if load.force != 0.0])
+    with localcontext() as context:
+        # Short load patches and close supports cause severe cancellation in
+        # binary64, even if the final equilibrium residuals appear small.
+        context.prec = 60
+        solution = _solve_fixed(beam, active)
+    _require_verified(solution)
+    return solution
+
+
+def _solve_fixed(beam, active):
+    """Eliminate the same six unknowns shown in the worksheet using t=x/L.
+
+    EI*theta/L = integral(M dt)+K1, EI*v/L² = integral²(M dt)+K1*t+K0.
+    """
+    length = _decimal(beam.length)
+    a, b = _decimal(beam.a)/length, _decimal(beam.b)/length
+    on_tube, end_transfers = loads_on_tube(beam.length, active)
     load_terms = []
     for load in on_tube:
+        start = _decimal(load.start)
+        force = _decimal(load.force)
         if load.kind == "point":
-            load_terms.append((load.start / L, 1, load.force * L))
+            load_terms.append((start/length, 1, force*length))
         else:
-            q = load.intensity
-            load_terms.extend([(load.start / L, 2, q * L**2 / 2),
-                               (load.finish / L, 2, -q * L**2 / 2)])
+            finish = _decimal(load.finish)
+            term = force * length**2 / (2*(finish-start))
+            load_terms.extend([(start/length, 2, term), (finish/length, 2, -term)])
     for transfer in end_transfers:
-        t_end = transfer.end_x / L
-        load_terms.extend([(t_end, 1, transfer.force * L), (t_end, 0, -transfer.couple)])
-    # Whole-assembly equilibrium uses the original CGs, including the offsets.
-    # The piecewise tube equations above use the equivalent end actions once.
-    matrix = [[1., 1., 0., 0., 0., 0.], [a, b, 1., 1., 0., 0.]]
-    rhs = [-L * sum(l.force for l in active),
-           -sum(l.force * l.center for l in active)]
+        t_end = _decimal(transfer.end_x)/length
+        load_terms.extend([(t_end, 1, _decimal(transfer.force)*length),
+                           (t_end, 0, -_decimal(transfer.couple))])
+
+    # Whole-assembly equilibrium uses each original load exactly once.
+    h = b - a
+    matrix = np.array([
+        [1, 1, 0, 0, 0, 0], [a, b, 1, 1, 0, 0],
+        [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, a, 1],
+        [h**2/2, 0, -h, 0, 1, 0], [h**3/6, 0, -h**2/2, 0, b, 1],
+    ], dtype=float)
+    rhs = [-length * sum(_decimal(l.force) for l in active),
+           -sum((_decimal(l.force)*(_decimal(l.start)+_decimal(l.finish))/2
+                 for l in active), Decimal(0))]
     for t in (a, b):
-        da, db = max(t - a, 0.0), max(t - b, 0.0)
-        matrix.append([da**2 / 2, db**2 / 2, -da, -db, 1., 0.])
-        rhs.append(-integrated_terms(load_terms, t, 1))
-        matrix.append([da**3 / 6, db**3 / 6, -da**2 / 2, -db**2 / 2, t, 1.])
-        rhs.append(-integrated_terms(load_terms, t, 2))
-    matrix, rhs = np.asarray(matrix), np.asarray(rhs)
-    if not np.isfinite(rhs).all():
+        rhs.extend([-integrated_terms(load_terms, t, i) for i in (1, 2)])
+    if not np.isfinite(np.asarray(rhs, dtype=float)).all():
         raise ValueError("The load and length combination exceeds the numerical range.")
     condition = float(np.linalg.cond(matrix))
     if not math.isfinite(condition) or condition > 1e14:
         raise ValueError("The support spacing is too small relative to tube length for a stable calculation.")
-    u = np.linalg.solve(matrix, rhs)
-    # Suppress machine-precision remnants, e.g. a force applied exactly at a
-    # clamp must not generate spurious micro-peaks on an unloaded tube.
-    roundoff = max(sum(abs(l.force)*L for l in active), 1e-300) * 1e-14
-    u[np.abs(u) < roundoff] = 0.0
-    ra, rb, ca, cb, k1, k0 = u[0] / L, u[1] / L, *u[2:]
-    raw_terms = load_terms + [(a, 1, u[0]), (b, 1, u[1]), (a, 0, -ca), (b, 0, -cb)]
-    grouped = {}
-    for position, order, coefficient in raw_terms:
-        grouped.setdefault((position, order), []).append(coefficient)
-    terms = [(position, order, math.fsum(coefficients))
-             for (position, order), coefficients in grouped.items()
-             if abs(math.fsum(coefficients)) > roundoff]
-    edges = sorted(set([0., 1., a, b] + [v for l in on_tube for v in (l.start / L, l.finish / L)]))
-    pieces = []
-    for left, right in zip(edges, edges[1:]):
-        mid = (left + right) / 2
-        m = active_polynomial(terms, mid)
-        # Derivative within an open interval excludes applied-couple impulses.
-        v = m.deriv() / L
-        theta = (active_polynomial(terms, mid, 1) + Poly([k1])) * (L / beam.ei)
-        displacement = (active_polynomial(terms, mid, 2) + Poly([k0, k1])) * (L**2 / beam.ei)
-        pieces.append(Piece(left, right, {"moment": m, "shear": v,
-                                         "rotation": theta, "deflection": displacement,
-                                         "stress": m / beam.modulus}))
-    return Solution(beam, active, ra, rb, ca, cb, k1, k0, terms, pieces,
-                    matrix, rhs, u, condition, end_transfers)
+
+    # Clamp A fixes both integration constants. The remaining two compatibility
+    # equations at B determine R_A L and C_A. Equilibrium supplies R_B L and C_B.
+    k1, k0 = rhs[2], rhs[3] - a*rhs[2]
+    slope = rhs[4] - k1
+    offset = rhs[5] - b*k1 - k0
+    ra_l = 6*(h*slope - 2*offset)/h**3
+    ca = ra_l*h/2 - slope/h
+    rb_l = rhs[0] - ra_l
+    cb = rhs[1] - a*ra_l - b*rb_l - ca
+    noise = sum(abs(_decimal(l.force))*length for l in active) * Decimal("1e-30")
+    unknowns = [Decimal(0) if abs(v) <= noise else v
+                for v in (ra_l, rb_l, ca, cb, k1, k0)]
+    ra_l, rb_l, ca, cb, k1, k0 = unknowns
+    u = np.asarray(unknowns, dtype=float)
+    if not np.isfinite(u).all():
+        raise ValueError("The reaction calculation exceeds the numerical range.")
+
+    events = {}
+    for station, order, coefficient in load_terms + [
+        (a, 1, ra_l), (b, 1, rb_l), (a, 0, -ca), (b, 0, -cb)
+    ]:
+        key = (station, order)
+        events[key] = events.get(key, 0) + coefficient
+    edges = sorted({Decimal(0), Decimal(1), *(station for station, _ in events)})
+    pieces = _intervals(beam, edges, events, k1, k0, noise)
+    terms = [(float(station), order, float(c)) for (station, order), c in events.items()
+             if abs(c) > noise]
+    return Solution(beam, active, float(ra_l/length), float(rb_l/length), *u[2:],
+                    terms, pieces, matrix, np.asarray(rhs, dtype=float), u, condition, end_transfers)
 
 
 def real_roots(poly: Poly, left, right):
@@ -386,10 +481,24 @@ def check_equilibrium(solution):
          + sum(l.force*l.center for l in solution.loads), "lbf·in", moment_scale * 1e-8),
     ]
     for name, x in [("A", b.a), ("B", b.b)]:
-        items.append((f"{name}: vertical displacement", solution.at(x, "deflection"), "in", 1e-8))
-        items.append((f"{name}: rotation", solution.at(x, "rotation"), "rad", 1e-8))
+        # The displacement and rotation constraints hold on both sides.
+        # Report the larger residual to expose a bad interval on either side.
+        for label, field_name, unit in (("vertical displacement", "deflection", "in"),
+                                        ("rotation", "rotation", "rad")):
+            values = [solution.at(x, field_name, side) for side in ("left", "right")]
+            residual = max(values, key=abs) if all(map(math.isfinite, values)) else math.nan
+            items.append((f"{name}: {label}", residual, unit, 1e-8))
     return [{"Check": name, "Residual": number, "Units": unit,
              "Tolerance": tol, "Pass": abs(number) <= tol} for name, number, unit, tol in items]
+
+
+def _require_verified(solution):
+    failed = [item["Check"] for item in check_equilibrium(solution)
+              if not item["Pass"] or not math.isfinite(item["Residual"])]
+    if failed:
+        raise ValueError("Numerical verification failed (" + ", ".join(failed) +
+                         "). Results and CSV withheld. Check clamp spacing, dimensions and "
+                         "load intervals. Use a point load for a concentrated force.")
 
 
 def samples(solution, quantity, per_piece=100):
@@ -407,6 +516,7 @@ def samples(solution, quantity, per_piece=100):
 
 
 def export_csv(solution):
+    _require_verified(solution)
     rows = []
     L = solution.beam.length
     for i, p in enumerate(solution.pieces):
@@ -625,7 +735,7 @@ def section_svg(beam):
 
 
 def latex_number(value, precision=7):
-    if abs(value)<1e-12:
+    if value == 0:
         return "0"
     s=f"{value:.{precision}g}"
     if "e" in s:
@@ -635,13 +745,14 @@ def latex_number(value, precision=7):
 
 
 def polynomial_latex(poly, variable="u"):
-    scale=max(float(np.max(np.abs(poly.coef))),1e-300)
+    # Coefficients carry different units. A tiny quartic coefficient can
+    # dominate at the end of a long interval, so keep every nonzero term.
     terms=[]
     for power,coefficient in enumerate(poly.coef):
-        if abs(coefficient) < scale*1e-11:
+        if coefficient == 0:
             continue
         sign="-" if coefficient<0 else "+"
-        factor=latex_number(abs(coefficient))
+        factor=latex_number(abs(coefficient), precision=12)
         term=factor if power==0 else factor+variable+(rf"^{{{power}}}" if power>1 else "")
         terms.append((sign,term))
     if not terms:
@@ -669,7 +780,7 @@ def render_calculations(solution):
                          "Start / point x (in)":load.start,"End x (in)":load.finish,
                          "Centroid x (in)":load.center,"Signed intensity (lbf/in)":load.intensity})
             if load.kind=="uniform":
-                st.latex(rf"q_{{y}}=\frac{{{latex_number(load.force)}}}{{{latex_number(load.finish)}-{latex_number(load.start)}}}={latex_number(load.intensity)}\;\mathrm{{lbf/in}}")
+                st.latex(rf"q_{{y}}=\frac{{{latex_number(load.force)}}}{{{latex_number(load.finish, 16)}-({latex_number(load.start, 16)})}}={latex_number(load.intensity)}\;\mathrm{{lbf/in}}")
         st.dataframe(pd.DataFrame(rows),hide_index=True,width="stretch")
     if solution.end_transfers:
         st.subheader("Loads transferred by end fittings")
@@ -709,11 +820,11 @@ def render_calculations(solution):
         st.dataframe(frame,width="stretch")
         st.dataframe(pd.DataFrame({"Unknown":["R_A L","R_B L","C_A","C_B","K1","K0"],"Solution":solution.unknowns}),hide_index=True,width="stretch")
     st.subheader("Numerical equations in every interval")
-    st.caption("Each interval has its own local coordinate u = x − interval start, measured in inches. Values are shown with seven significant digits; analysis uses full precision.")
+    st.caption("Each interval has its own local coordinate u = x − interval start, measured in inches. Polynomial coefficients use up to twelve significant digits. Analysis uses unrounded coefficients.")
     for i,p in enumerate(solution.pieces):
         x0,x1=p.left*b.length,p.right*b.length
         with st.expander(f"Interval {i+1}: {number(x0)} to {number(x1)} in"):
-            st.latex(rf"u=x-{latex_number(x0)},\qquad 0\le u\le {latex_number(x1-x0)}")
+            st.latex(rf"u=x-{latex_number(x0, 16)},\qquad 0\le u\le {latex_number(x1-x0, 12)}")
             local=Poly([p.left,1/b.length])
             for quantity,symbol,unit in [("shear","V","lbf"),("moment","M",r"lbf\,in"),
                                          ("rotation",r"\theta","rad"),("deflection","v","in")]:
@@ -810,6 +921,9 @@ def reset_inputs():
     # Explicitly assign widget values in the callback so the browser clears
     # the existing fields as well as the server-side inputs.
     st.session_state.update(MODEL_INPUT_DEFAULTS)
+    # Discard invalid text even when the previous valid model value was blank.
+    for key in MODEL_INPUT_DEFAULTS:
+        st.session_state.pop(key+"__source", None)
     for ident in list(st.session_state.force_ids):
         remove_force(ident)
     st.session_state.next_force_id = 1
@@ -826,21 +940,21 @@ def input_panel():
                        help="Clear the model and restore the steel modulus.")
         st.caption("Schematic and results update automatically when an input is committed.")
         st.subheader("Geometry")
-        length=st.number_input("Tube length (in)",min_value=0.001,value=None,step=1.0,format="%.5f",persist_state="session", key="tube_length")
+        length=decimal_field("Tube length (in)",host=st,min_value=0.001,value=None,step=1.0,format="%.5f",persist_state="session", key="tube_length")
         col1,col2=st.columns(2)
-        a=col1.number_input("A from left (in)",min_value=0.0,value=None,step=1.0,format="%.5f",persist_state="session", key="support_a")
-        offset=col2.number_input("B from right (in)",min_value=0.0,value=None,step=1.0,format="%.5f",persist_state="session", key="support_b_offset")
+        a=decimal_field("A from left (in)",host=col1,min_value=0.0,value=None,step=1.0,format="%.5f",persist_state="session", key="support_a")
+        offset=decimal_field("B from right (in)",host=col2,min_value=0.0,value=None,step=1.0,format="%.5f",persist_state="session", key="support_b_offset")
         st.caption("Both supports fully fixed")
         st.subheader("Cross-section")
         col1,col2=st.columns(2)
-        od=col1.number_input("OD (in)",min_value=0.001,value=None,step=0.125,format="%.5f",persist_state="session", key="tube_od")
-        id_=col2.number_input("ID (in)",min_value=0.0,value=None,step=0.125,format="%.5f",persist_state="session", key="tube_id")
+        od=decimal_field("OD (in)",host=col1,min_value=0.001,value=None,step=0.125,format="%.5f",persist_state="session", key="tube_od")
+        id_=decimal_field("ID (in)",host=col2,min_value=0.0,value=None,step=0.125,format="%.5f",persist_state="session", key="tube_id")
         st.subheader("Material")
-        young=st.number_input("Young's modulus E (psi)",min_value=1.0,value=None,step=100000.0,format="%.0f",persist_state="session", key="young_modulus",
+        young=decimal_field("Young's modulus E (psi)",host=st,min_value=1.0,value=None,step=100000.0,format="%.0f",persist_state="session", key="young_modulus",
                               help=f"The default is {MODEL_INPUT_DEFAULTS['young_modulus']:,.0f} psi for structural steel. You can enter a material-specific value.")
-        allowable=st.number_input("Allowable bending stress (psi)",min_value=0.0,value=None,step=1000.0,format="%.2f",persist_state="session", key="allowable_stress",placeholder="Optional",help="Enter a positive value to compare with the calculated stress.")
+        allowable=decimal_field("Allowable bending stress (psi)",host=st,min_value=0.0,value=None,step=1000.0,format="%.2f",persist_state="session", key="allowable_stress",placeholder="Optional",help="Enter a positive value to compare with the calculated stress.")
         st.subheader("Tube self-weight")
-        weight=st.number_input("Total tube weight (lbf)",min_value=0.0,value=None,step=10.0,format="%.4f",persist_state="session", key="tube_weight",placeholder="Optional")
+        weight=decimal_field("Total tube weight (lbf)",host=st,min_value=0.0,value=None,step=10.0,format="%.4f",persist_state="session", key="tube_weight",placeholder="Optional")
         st.caption("Self-weight acts downward over the tube length. Enter fitting weights as separate loads.")
         if weight and length is not None:
             loads.append(Load("Tube self-weight","uniform",-weight,0.0,length))
@@ -854,11 +968,11 @@ def input_panel():
             name=f"Force {ident}"
             with st.expander(name,expanded=True):
                 kind=st.radio("Force type",["Point load","Uniform load"],horizontal=True,persist_state="session", key=prefix+"kind")
-                magnitude=st.number_input("Total force (lbf)",min_value=0.0,value=None,step=10.0,format="%.4f",persist_state="session", key=prefix+"magnitude")
+                magnitude=decimal_field("Total force (lbf)",host=st,min_value=0.0,value=None,step=10.0,format="%.4f",persist_state="session", key=prefix+"magnitude")
                 direction=st.radio("Direction",["Downward","Upward"],horizontal=True,persist_state="session", key=prefix+"direction")
                 signed_force=None if magnitude is None else magnitude * (1 if direction=="Upward" else -1)
                 if kind=="Point load":
-                    start=st.number_input("Position from left (in)",value=None,step=1.0,format="%.5f",persist_state="session", key=prefix+"position")
+                    start=decimal_field("Position from left (in)",host=st,value=None,step=1.0,format="%.5f",persist_state="session", key=prefix+"position")
                     end=start
                 else:
                     full=st.checkbox("Full tube length",persist_state="session", key=prefix+"full")
@@ -868,8 +982,8 @@ def input_panel():
                             st.caption(f"From x = 0 to {number(length)} in.")
                     else:
                         c1,c2=st.columns(2)
-                        start=c1.number_input("Start from left (in)",value=None,step=1.0,format="%.5f",persist_state="session", key=prefix+"start")
-                        end=c2.number_input("End from left (in)",value=None,step=1.0,format="%.5f",persist_state="session", key=prefix+"end")
+                        start=decimal_field("Start from left (in)",host=c1,value=None,step=1.0,format="%.5f",persist_state="session", key=prefix+"start")
+                        end=decimal_field("End from left (in)",host=c2,value=None,step=1.0,format="%.5f",persist_state="session", key=prefix+"end")
                     st.caption("Enter the total force over this interval.")
                 if None in (signed_force, start, end):
                     pending_forces.append(name)
@@ -881,7 +995,8 @@ def input_panel():
         calculate=st.button("Calculate",type="primary",width="stretch",key="calculate")
     beam = None
     if None not in (length, a, offset, od, id_, young):
-        beam = Beam(length,a,length-offset,od,id_,young,allowable or 0.0)
+        b = float(Decimal(str(length)) - Decimal(str(offset)))
+        beam = Beam(length,a,b,od,id_,young,allowable or 0.0)
     return beam, loads, pending_forces, calculate
 
 
@@ -907,9 +1022,13 @@ def render_app():
     [data-testid="stMetricValue"]{font-size:1.5rem}
     @media(max-width:700px){[data-testid="stSidebar"]{min-width:0;max-width:90vw}}
     </style>""",unsafe_allow_html=True)
+    begin_fields()
     initialize_state()
     beam,loads,pending_forces,calculate=input_panel()
     st.title("Tube Load Analyzer")
+    if has_errors():
+        st.warning("Correct the highlighted entries to see results.")
+        return
     st.caption("Two fixed supports · inches · pound-force · psi")
     if beam is None:
         if st.session_state.young_modulus is None:
@@ -921,7 +1040,7 @@ def render_app():
         validate(beam,loads)
     except ValueError as error:
         st.error(str(error))
-        st.stop()
+        return
     left,right=st.columns([3.4,1.0],gap="medium")
     with left:
         st.subheader("Tube schematic")
@@ -937,9 +1056,10 @@ def render_app():
         return
     try:
         solution=solve_beam(beam,loads)
+        _require_verified(solution)
     except (ValueError,np.linalg.LinAlgError) as error:
         st.error(str(error))
-        st.stop()
+        return
     if calculate:
         st.toast("Results recalculated from the current inputs.")
     has_loads=bool(solution.loads)

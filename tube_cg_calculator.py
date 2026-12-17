@@ -7,8 +7,10 @@ uniform intervals may extend beyond either tube end. All weights are positive.
 The solver uses only the standard library and is independent of the UI.
 """
 from __future__ import annotations
+from decimal_inputs import begin_fields, decimal_field, has_errors
 
 from dataclasses import dataclass
+from fractions import Fraction
 from html import escape
 import csv
 import io
@@ -98,6 +100,18 @@ def validate(tube: Tube, weights: list[Weight] | tuple[Weight, ...]):
         raise ValueError("The position range exceeds the numerical range.")
 
 
+def _decimal_totals(components):
+    """Resolve a possible end balance using the entered decimal values."""
+    total = moment = Fraction(0)
+    for w in components:
+        if w.weight > 0:
+            weight = Fraction(str(w.weight))
+            center = (Fraction(str(w.start)) + Fraction(str(w.finish))) / 2
+            total += weight
+            moment += weight * center
+    return float(total), float(moment), float(moment / total)
+
+
 def solve_cg(tube: Tube, weights: list[Weight] | tuple[Weight, ...] = ()) -> Solution:
     """Exact first-moment calculation; no support conditions or sampling.
 
@@ -115,6 +129,11 @@ def solve_cg(tube: Tube, weights: list[Weight] | tuple[Weight, ...] = ()) -> Sol
         if total == 0:
             return Solution(tube, components, 0.0, 0.0, None, None, None)
         cg = moment / total
+        # Roundoff in W*x and division can move an exact end balance outside.
+        # Use the coordinate scale to trigger a recheck, never to clip the CG.
+        extent = max(max(abs(w.start), abs(w.finish)) for w in components if w.weight > 0)
+        if min(abs(cg), abs(tube.length - cg)) <= 8 * math.ulp(extent):
+            total, moment, cg = _decimal_totals(components)
         offsets = [w.weight * (w.center - cg) for w in components if w.weight > 0]
         residual = math.fsum(offsets)
         scale = max(math.fsum(abs(w.moment) for w in components), abs(total * cg), 1.0)
@@ -245,16 +264,36 @@ def make_distribution(solution):
     from plotly.subplots import make_subplots
 
     fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=.13,
-                        subplot_titles=("Point component weights", "Uniform weight per unit length"))
+                        subplot_titles=("Point weights by position", "Uniform weight per unit length"))
     active = [w for w in solution.components if w.weight > 0]
-    points = [w for w in active if w.kind == "point"]
+    points: dict[float, list[Weight]] = {}
+    for w in active:
+        if w.kind == "point":
+            points.setdefault(w.start, []).append(w)
     uniforms = [w for w in active if w.kind == "uniform"]
-    for w in points:
-        fig.add_trace(go.Scatter(x=[w.start, w.start], y=[0, w.weight], mode="lines+markers",
-                                line=dict(color="#bf493c", width=2), marker=dict(size=[0, 8]),
-                                name=w.name, text=[w.name] * 2,
-                                hovertemplate="%{text}<br>x = %{x:.6g} in<br>Weight = %{y:.6g} lbf<extra></extra>"), row=1, col=1)
     low, high = plot_extent(solution)
+    for x, parts in points.items():
+        total = math.fsum(w.weight for w in parts)
+        grouped = len(parts) > 1
+        label = f"{len(parts)} parts" if grouped else parts[0].name
+        detail = escape(label)
+        if grouped:
+            for w in parts[:8]:
+                detail += f"<br>{escape(w.name)} · {number(w.weight, 6)} lbf"
+            if len(parts) > 8:
+                detail += f"<br>See Component summary for all {len(parts)} parts."
+        fig.add_trace(go.Scatter(
+            x=[x, x], y=[0, total], mode="lines+markers",
+            line=dict(color="#bf493c", width=2),
+            marker=dict(size=[0, 9 if grouped else 8], symbol="diamond" if grouped else "circle"),
+            name=label, text=[detail] * 2,
+            hovertemplate="%{text}<br>x = %{x:.10g} in<br>Weight = " + number(total, 6) + " lbf<extra></extra>",
+        ), row=1, col=1)
+        if grouped:
+            left_half = x <= low / 2 + high / 2
+            fig.add_annotation(x=x, y=total, text=label, showarrow=False,
+                               xanchor="left" if left_half else "right", xshift=8 if left_half else -8,
+                               yanchor="top", font_color="#bf493c", row=1, col=1)
     edges = sorted(set([low, high] + [x for w in uniforms for x in (w.start, w.finish)]))
     xs, ys = [], []
     for a, b in zip(edges, edges[1:]):
@@ -411,9 +450,9 @@ def input_panel():
         st.header("Inputs")
         st.caption("Schematic and results update when you commit an input: press Enter or leave the field.")
         st.subheader("Geometry")
-        length = st.number_input("Tube length (in)", min_value=.001, step=1.0, format="%.5f", persist_state="session", key="cg_tube_length")
+        length = decimal_field("Tube length (in)",host=st, min_value=.001, step=1.0, format="%.5f", persist_state="session", key="cg_tube_length")
         st.subheader("Tube self-weight")
-        tube_weight = st.number_input("Total tube weight (lbf)", min_value=0.0, step=10.0, format="%.4f", persist_state="session", key="cg_tube_weight")
+        tube_weight = decimal_field("Total tube weight (lbf)",host=st, min_value=0.0, step=10.0, format="%.4f", persist_state="session", key="cg_tube_weight")
         st.caption("Enter the actual tube weight, uniformly distributed over the full tube length.")
         st.subheader("Additional parts")
         st.caption("Each entry represents a part's weight at its own CG. Positions can be negative or beyond the tube length.")
@@ -423,9 +462,9 @@ def input_panel():
             with st.expander(f"Weight {ident}", expanded=True):
                 name = st.text_input("Component name", persist_state="session", key=prefix + "name", max_chars=80)
                 kind = st.radio("Weight type", ["Point weight", "Uniform weight"], horizontal=True, persist_state="session", key=prefix + "kind")
-                magnitude = st.number_input("Total weight (lbf)", min_value=0.0, step=10.0, format="%.4f", persist_state="session", key=prefix + "magnitude")
+                magnitude = decimal_field("Total weight (lbf)",host=st, min_value=0.0, step=10.0, format="%.4f", persist_state="session", key=prefix + "magnitude")
                 if kind == "Point weight":
-                    position = st.number_input("Position from left (in)", step=1.0, format="%.5f", persist_state="session", key=prefix + "position",
+                    position = decimal_field("Position from left (in)",host=st, step=1.0, format="%.5f", persist_state="session", key=prefix + "position",
                                                help="Use the omitted part's CG position. Negative is left of the tube; values greater than L are right of it.")
                     weights.append(Weight(name.strip() or f"Weight {ident}", "point", magnitude, position))
                 else:
@@ -438,8 +477,8 @@ def input_panel():
                         c2.number_input("End from left (in)", disabled=True, format="%.5f", persist_state="session", key=prefix + "full_end")
                         start, end = 0.0, length
                     else:
-                        start = c1.number_input("Start from left (in)", step=1.0, format="%.5f", persist_state="session", key=prefix + "start")
-                        end = c2.number_input("End from left (in)", step=1.0, format="%.5f", persist_state="session", key=prefix + "end")
+                        start = decimal_field("Start from left (in)",host=c1, step=1.0, format="%.5f", persist_state="session", key=prefix + "start")
+                        end = decimal_field("End from left (in)",host=c2, step=1.0, format="%.5f", persist_state="session", key=prefix + "end")
                     st.caption("Enter the total weight over this interval, not weight per inch.")
                     weights.append(Weight(name.strip() or f"Weight {ident}", "uniform", magnitude, start, end))
                 st.button("Remove weight", key=prefix + "remove", on_click=remove_weight, args=(ident,), width="stretch")
@@ -463,15 +502,19 @@ def render_app():
     [data-testid="stMetricValue"]{font-size:1.5rem}
     @media(max-width:700px){[data-testid="stSidebar"]{min-width:0;max-width:90vw}}
     </style>""", unsafe_allow_html=True)
+    begin_fields()
     initialize_state()
     tube, weights, calculate = input_panel()
     st.title("Coil Center of Gravity")
+    if has_errors():
+        st.warning("Correct the highlighted entries to see results.")
+        return
     st.caption("Straight tube · component weights · inches · pound-force")
     try:
         solution = solve_cg(tube, weights)
     except (ValueError, OverflowError) as error:
         st.error(str(error))
-        st.stop()
+        return
     st.subheader("Tube schematic")
     st.caption("Horizontal positions to scale. Dashed extensions show coordinates beyond the tube; arrow lengths do not encode weight.")
     st.image(tube_svg(solution), width="stretch")
@@ -501,7 +544,8 @@ def render_app():
             st.plotly_chart(make_distribution(solution), width="stretch", theme=None, key="cg_distribution",
                             config={"displaylogo": False, "scrollZoom": True,
                                     "toImageButtonOptions": {"format": "png", "filename": "tube_weight_distribution", "scale": 2}})
-            st.caption("Point weights and uniform intensities use separate vertical scales. Overlapping uniform weights are added. "
+            st.caption("A diamond shows the total of multiple point weights at the same position. Hover for details. "
+                       "Uniform intensities use a separate scale and add wherever intervals overlap. "
                        "The shaded band marks the tube length; the dashed green line marks the assembly CG.")
         else:
             st.info("The weight distribution appears when a positive weight is entered.")

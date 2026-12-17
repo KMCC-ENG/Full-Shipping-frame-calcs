@@ -36,12 +36,14 @@ def set_section_type(b,typ,blank=False):
   b['components']=[base,component('Flat bar',h=.375,w=3.,t=.375)];b['components'][1]['dy']=3.
  elif typ=='Custom draw':
   b['components']=[component('Custom draw',drawing=[])]
- elif typ=='Custom properties':b['auto_cut']=False
+ elif typ=='Custom properties':
+  b['auto_cut']=False
+  b['components']=[]
  else:b['components']=[base]
  if blank:
   for i,c in enumerate(b['components']):
    for key in ['h','w','t']:c[key]=None
-   if c['shape']!='Custom draw':c['rotation']=None
+   if c['shape']!='Custom draw':c['rotation']=0
    if i:c.update(dy=None,dz=None)
   if typ=='Section + flat bar':
    b['components'][0]['shape']=None
@@ -65,6 +67,26 @@ def next_id(items,prefix):
  while f'{prefix}{i}' in existing:i+=1
  return i
 
+def duplicate_part(model,kind,ident):
+ """Copy a coil or rod adjacent to its source. Assign independent identity."""
+ prefix,label={'coils':('C','Coil'),'rods':('T','Rod')}[kind]
+ items=model[kind]
+ index=next(i for i,part in enumerate(items) if part['id']==ident)
+ part=copy.deepcopy(items[index])
+ number=next_id(items,prefix)
+ part['id']=f'{prefix}{number}'
+ names={q['name'].strip().casefold() for q in items}
+ source=part['name'].strip()
+ automatic=not source or source==f'{label} {ident[1:]}'
+ name=f'{label} {number}' if automatic else f'{source} (copy)'
+ ordinal=2
+ while name.casefold() in names:
+  name=f'{source or label} (copy {ordinal})'
+  ordinal+=1
+ part['name']=name
+ items.insert(index+1,part)
+ return part
+
 def base_model():
  return {'schema':SCHEMA,'title':'Shipping frame','units':'in-lbf-psi','beams':[], 'coils':[],'rods':[],'pins':[],'blocks':[],'loads':[],
   'materials':{'frame':copy.deepcopy(PRESETS['CSA G40.21 44W']),'rod':copy.deepcopy(PRESETS['ASTM A193 B7'])},
@@ -82,6 +104,10 @@ def reset_tab(model,tab):
  defaults=default_model()
  if tab=='Design':
   for key in ['beams','coils','rods','pins','blocks']:model[key]=defaults[key]
+  # Keep the inputs belonging to Loading and Analysis, but a replacement
+  # member with the same ID must never inherit an old load or restraint.
+  for item in [*model['loads'],*model['analysis'].get('lateral_constraints',[])]:
+   item['beam']=None
  elif tab=='Loading':
   allowables={key:model['loading'].get(key,0.) for key in ['allowable_beam','allowable_rod']}
   for key in ['loading','loads']:model[key]=defaults[key]
@@ -154,11 +180,136 @@ def welded_example():
  m['pins'][1]['x']=52.5
  return m
 
+def automatic_bar_offset(main,bar,placement):
+ """Vertical offset of an automatically placed bar in its rotated orientation."""
+ from frame_geometry import component_profile
+ if placement not in ('Above main shape','Below main shape'):
+  raise ValueError('An automatic above/below placement is required.')
+ parent=component_profile(main)
+ # The section builder normalizes each transformed component to its own
+ # lower-left corner, then applies dy and dz. Exclude any old placement here.
+ outline=component_profile({**bar,'dy':0.,'dz':0.})
+ return parent.bounds[3]-outline.bounds[1] if placement=='Above main shape' else parent.bounds[1]-outline.bounds[3]
+
+
 def model_json(model):return json.dumps(model,indent=2,allow_nan=False)
-def load_model(text):
+
+
+def _validate_saved_controls(m):
+ """Reject invalid saved widget values before installing a new session model.
+
+ Null is an editable draft value for blank inputs. Counts and checkboxes
+ always have a value. Physical compatibility is checked separately at solve.
+ """
  from frame_geometry import ModelError
- try:m=json.loads(text)
- except (ValueError,TypeError) as e:raise ModelError('This is not a valid JSON model file.') from e
+ def fields(obj,path,required):
+  if not isinstance(obj,dict):raise ModelError(f'{path} must be an object.')
+  for key in required.split():
+   if key not in obj:raise ModelError(f'Missing {path}.{key}.')
+ def numbers(obj,path,keys,lo=None,hi=None,integer=False):
+  for key in keys.split():
+   if key not in obj:continue
+   value=obj[key]
+   if value is None and not integer:continue
+   if type(value) not in (int,float) or (integer and int(value)!=value):
+    raise ModelError(f'{path}.{key} must be '+('an integer.' if integer else 'a number.'))
+   if lo is not None and value<lo:raise ModelError(f'{path}.{key} must be at least {lo}.')
+   if hi is not None and value>hi:raise ModelError(f'{path}.{key} must be at most {hi}.')
+ def flags(obj,path,keys):
+  for key in keys.split():
+   if key in obj and type(obj[key]) is not bool:raise ModelError(f'{path}.{key} must be true or false.')
+ def choice(obj,path,key,options):
+  if key in obj and obj[key] is not None and obj[key] not in options:
+   raise ModelError(f'Invalid selection for {path}.{key}.')
+ fields(m,'design','loading analysis materials')
+ lo=m['loading'];a=m['analysis']
+ fields(lo,'loading','coil_weight frames equal_frames frame_share self_weight factor equal_reactions')
+ numbers(lo,'loading','frames',1,100,True)
+ numbers(lo,'loading','factor',.001)
+ numbers(lo,'loading','coil_weight allowable_beam allowable_rod',0)
+ numbers(lo,'loading','frame_share',0,1)
+ flags(lo,'loading','equal_frames self_weight equal_reactions')
+ fields(a,'analysis','elements timoshenko')
+ flags(a,'analysis','timoshenko coupled_bending free_lateral')
+ numbers(a,'analysis','elements',8,400,True)
+ numbers(a,'analysis','curve_resolution',integer=True)
+ choice(a,'analysis','curve_resolution',[64,128,256,512])
+ numbers(a,'analysis','regularization',0)
+ if a.get('regularization',0) is None:raise ModelError('analysis.regularization must be a number.')
+ fields(m['materials'],'materials','frame rod')
+ for name,mat in m['materials'].items():
+  path='materials.'+name
+  fields(mat,path,'name E nu density Fy Fu')
+  if not isinstance(mat['name'],str):raise ModelError(f'{path}.name must be text.')
+  numbers(mat,path,'E density Fy Fu',.000001)
+  numbers(mat,path,'nu',-.9,.489)
+ constraints=a.get('lateral_constraints',[])
+ if not isinstance(constraints,list):raise ModelError('Invalid lateral constraints list.')
+ if any(not isinstance(q,dict) or not isinstance(q.get('id'),str) for q in constraints):
+  raise ModelError('Each lateral constraint needs a text ID.')
+ if len({q['id'] for q in constraints})!=len(constraints):raise ModelError('Lateral constraint IDs must be unique.')
+ groups=[('beams','name x y length section_type components manual'),('coils','name x y r'),
+         ('rods','name x diameter tpi weld nut'),('pins','name x beam'),
+         ('blocks','name beam x y height depth length'),('loads','name beam x kind value'),
+         ('lateral_constraints','beam x kind')]
+ for group,required in groups:
+  for q in constraints if group=='lateral_constraints' else m[group]:
+   path=group+'.'+q['id']
+   fields(q,path,required)
+   if 'name' in q and not isinstance(q['name'],str):raise ModelError(f'{path}.name must be text.')
+   for key in ['beam','lower','upper','weld','nut']:
+    if q.get(key) is not None and not isinstance(q[key],str):raise ModelError(f'{path}.{key} must be a beam ID.')
+   numbers(q,path,'x y z end value weld_y nut_y')
+   numbers(q,path,'diameter r depth height free_length',.001)
+   numbers(q,path,'length',.01 if group=='beams' else .001)
+   numbers(q,path,'share',0)
+   numbers(q,path,'tpi',.1)
+   flags(q,path,'manual_seats auto_length auto_cut radius_mode')
+   if group=='loads':choice(q,path,'kind',['Point','Uniform'])
+   if group=='lateral_constraints':choice(q,path,'kind',['Displacement','Rotation','Displacement and rotation'])
+   if group!='beams':continue
+   choice(q,path,'section_type',SECTION_TYPES)
+   choice(q,path,'bar_placement',['Above main shape','Below main shape','Custom offset'])
+   fields(q['manual'],path+'.manual','')
+   numbers(q['manual'],path+'.manual','A I ctop cbottom As width Iyy cleft cright Asz',.000001)
+   numbers(q['manual'],path+'.manual','Izy')
+   archive=q.get('_section_archive',{})
+   fields(archive,path+'._section_archive','')
+   for typ,components in [(q['section_type'],q['components']),*archive.items()]:
+    if not isinstance(components,list):raise ModelError(f'{path}.components must be a list.')
+    if typ in ('Custom properties',None):continue
+    if not components:raise ModelError(f'{path} is missing section components.')
+    for i,c in enumerate(components):
+     cp=f'{path}.{typ}[{i}]'
+     fields(c,cp,'shape')
+     choice(c,cp,'shape',['Angle','HSS','C-channel','Flat bar','Custom draw'])
+     if c['shape']!='Custom draw':fields(c,cp,'h w' if c['shape']=='Flat bar' else 'h w t')
+     numbers(c,cp,'h w t length',.001)
+     numbers(c,cp,'dy dz rotation')
+     numbers(c,cp,'start',0)
+     choice(c,cp,'rotation',[0,90,180,270])
+     flags(c,cp,'flip_y flip_z')
+     drawing=c.get('drawing',[])
+     if not isinstance(drawing,list) or any(not isinstance(shape,dict) for shape in drawing):
+      raise ModelError(f'{cp}.drawing must contain shape objects.')
+     if len(drawing)>300:raise ModelError('A custom section is limited to 300 shapes.')
+     draft=c.get('draft',[])
+     if not isinstance(draft,list) or any(not isinstance(point,list) or len(point)!=2 or
+        any(type(value) not in (int,float) for value in point) for point in draft):
+      raise ModelError(f'{cp}.draft must contain coordinate pairs.')
+
+
+def load_model(text,*,notices=None):
+ from frame_geometry import ModelError
+ def unique_fields(pairs):
+  obj={}
+  for key,v in pairs:
+   if key in obj:raise ModelError(f'Duplicate JSON field {key}.')
+   obj[key]=v
+  return obj
+ try:m=json.loads(text,object_pairs_hook=unique_fields)
+ except ModelError:raise
+ except (ValueError,TypeError,RecursionError) as e:raise ModelError('This is not a valid JSON model file.') from e
  if not isinstance(m,dict) or m.get('schema')!=SCHEMA:raise ModelError('Expected a Frame Load Analyzer model with schema '+SCHEMA)
  if m.get('units')!='in-lbf-psi':raise ModelError('This model must use inches, lbf and psi.')
  for name in ['beams','coils','rods','pins','blocks','loads']:
@@ -172,10 +323,29 @@ def load_model(text):
   if isinstance(obj,list):return all(finite(x) for x in obj)
   if isinstance(obj,(int,float)):return math.isfinite(obj)
   return isinstance(obj,(str,bool,type(None)))
- if not finite(m):raise ModelError('All numeric inputs must be finite.')
- for b in m['beams']:
-  for c in b.get('components',[]):
-   if len(c.get('drawing',[]))>300:raise ModelError('A custom section is limited to 300 shapes.')
+ try:
+  if not finite(m):raise ModelError('All numeric inputs must be finite.')
+ except (OverflowError,RecursionError) as e:raise ModelError('Saved data exceed the supported numeric or nesting limits.') from e
+ _validate_saved_controls(m)
+ # The previous automatic placement used the unrotated bar's thickness.
+ # Rebuild explicit automatic offsets in saved designs, including when the
+ # model is loaded directly into Python without running the UI.
+ for beam in m['beams']:
+  placement=beam.get('bar_placement')
+  if beam['section_type']!='Section + flat bar' or len(beam['components'])!=2:continue
+  if placement not in ('Above main shape','Below main shape'):continue
+  main,bar=beam['components']
+  if bar['shape']!='Flat bar':raise ModelError(f"{beam['id']} needs a flat bar as its second component.")
+  if any(c.get(k) is None for c in (main,bar) for k in ('shape','h','w')) or main.get('t') is None:continue
+  if any(c.get('rotation',0) is None for c in (main,bar)):continue
+  offset=automatic_bar_offset(main,bar,placement)
+  if bar.get('dy') is None or not math.isclose(offset,bar['dy'],rel_tol=0.,abs_tol=1e-12):
+   msg=f"{beam['id']} automatic bar offset updated from {bar.get('dy')} to {offset:g} in using the rotated section. Review the section before calculating."
+   if notices is None:
+    import warnings
+    warnings.warn(msg,UserWarning,stacklevel=2)
+   else:notices.append(msg)
+   bar['dy']=offset
  return m
 
 
@@ -198,6 +368,7 @@ def incomplete_inputs(model,geometry_only=False):
    keys=['A','I','ctop','cbottom','width','As']
    if coupled:keys+=['Iyy','Izy','cleft','cright']+(['Asz'] if analysis.get('timoshenko',True) else [])
    require(b['manual'],keys,b['name']+' section properties')
+   continue  # Legacy drafts may retain inactive components from another preset.
   for i,c in enumerate(b.get('components',[]),1):
    if c['shape']=='Custom draw':
     if not c.get('drawing'):errors.append(b['name']+' — draw a closed section.')
@@ -208,6 +379,9 @@ def incomplete_inputs(model,geometry_only=False):
  for key,fields in [('coils',['x','y','r']),('rods',['x','diameter','tpi','weld','nut']),
                     ('pins',['x','diameter','beam']),('blocks',['x','y','z','height','depth','length','beam'])]:
   for obj in model[key]:require(obj,fields,obj.get('name',obj['id']))
+ if not geometry_only:
+  for c in model['coils']:
+   if c.get('share',1.) is None:errors.append(c['name']+' — enter the relative weight share in Loading.')
  for r in model['rods']:
   if not r.get('auto_length',True):require(r,['free_length'],r['name'])
   if r.get('manual_seats',False):require(r,['weld_y','nut_y'],r['name']+' attachment seats')

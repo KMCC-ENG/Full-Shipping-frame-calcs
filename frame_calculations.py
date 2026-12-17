@@ -7,6 +7,13 @@ from frame_geometry import section_properties,ModelError
 from frame_visuals import num,overall_fbd,member_fbd,section_svg,coil_fbd,rod_fbd,beam_color
 
 
+def section_shears(result,point):
+ """Return the recovered one-sided shear limits available at this cut."""
+ if point['side']=='interior':return {'interior':point['V']}
+ return {q['side']:q['V'] for q in result['samples']
+         if q['x']==point['x'] and q['side']!='interior'}
+
+
 def render_calculations(s):
  import streamlit as st
  st.subheader('Calculation worksheet')
@@ -87,9 +94,11 @@ def render_calculations(s):
    p=r['peak_stress'];x=p['x'];b=r['beam'];gg=s.geometry
    st.markdown('**Critical nominal-stress section**')
    st.latex(fr'x_s=\boxed{{{x:.7g}\ \mathrm{{in}}}}')
-   probe=min(max(x,b['x']+1e-8),b['x']+b['length']-1e-8)
    # Use the same one-sided section as the force recovery.
-   probe=min(max(x,p['element_start']+1e-8),p['element_end']-1e-8)
+   inset=min((p['element_end']-p['element_start'])/4,1e-8)
+   probe=min(max(x,p['element_start']+inset),p['element_end']-inset)
+   if p['side']!='interior':
+    st.caption(f"The peak stress uses the section immediately on the {p['side']} of this station.")
    if b.get('section_type')!='Custom properties':
     gross=gg.section(bid,probe,cut=False);net=gg.section(bid,probe);removed=gross.difference(net)
     gs=section_properties(gross);ns=section_properties(net)
@@ -109,15 +118,24 @@ def render_calculations(s):
      st.latex(fr'c_t={ns.ctop:.7g}\ \mathrm{{in}},\qquad c_b={ns.cbottom:.7g}\ \mathrm{{in}}')
    else:st.write('This custom section uses the user-entered A, I and extreme-fibre distances; it has no geometric outline for automatic material removal.')
    st.markdown('**Internal forces from the left-hand cut**')
-   st.latex(r'V(x)=\sum_{x_i\leq x}F_i+\int_{x_0}^{x}q(s)\,ds')
+   st.latex(r'V(x^-)=\sum_{x_i<x}F_i+\int_{x_0}^{x}q(s)\,ds,\qquad V(x^+)=V(x^-)+\sum_{x_i=x}F_i')
    st.latex(r'M(x)=\sum_{x_i\leq x}F_i(x-x_i)+\int_{x_0}^{x}q(s)(x-s)\,ds')
    st.dataframe(pd.DataFrame([{'Contribution':q['name'],'Moment at this cut (lbf·in)':q['value']} for q in r['moment_terms']]),hide_index=True,width='stretch')
    vals='+'.join(f'({q["value"]:.6g})' for q in r['moment_terms'] if abs(q['value'])>1e-8) or '0'
    st.latex(fr'M(x_s)={vals}=\boxed{{{p["M"]:.7g}\ \mathrm{{lbf\,in}}}}')
-   st.latex(fr'V(x_s)=\boxed{{{p["V"]:.7g}\ \mathrm{{lbf}}}}')
+   limits=section_shears(r,p)
+   if 'interior' in limits:
+    st.latex(fr'V(x_s)=\boxed{{{p["V"]:.7g}\ \mathrm{{lbf}}}}')
+   else:
+    for side,sign in [('left','-'),('right','+')]:
+     if side in limits:st.latex(fr'V(x_s^{sign})=\boxed{{{limits[side]:.7g}\ \mathrm{{lbf}}}}')
+    st.caption('The minus sign denotes the left limit and the plus sign the right limit. A concentrated force causes a shear jump.')
    st.markdown('**Bending stresses at the remaining material surfaces**')
    if coupled:
-    st.write('The lateral moment is work-conjugate to positive lateral slope. Fiber y and z are measured from the section centroid. The stress envelope is evaluated over actual section vertices, including void boundaries.')
+    st.write('The lateral moment is work-conjugate to positive lateral slope. Fibre coordinates y and z are measured from the section centroid.')
+    if b.get('section_type')=='Custom properties':
+     st.warning('This result uses the bounding rectangle of the manual section. A corner with the greatest calculated stress may contain no material.')
+    else:st.write('The stress envelope uses actual section vertices, including void boundaries.')
     st.latex(r'\begin{bmatrix}\kappa_v\\\kappa_w\end{bmatrix}=\frac{1}{E}\begin{bmatrix}I_z&I_{yz}\\I_{yz}&I_y\end{bmatrix}^{-1}\begin{bmatrix}M_v\\M_w\end{bmatrix}')
     st.latex(r'\sigma(y,z)=-\frac{(I_yM_v-I_{yz}M_w)y+(I_zM_w-I_{yz}M_v)z}{I_zI_y-I_{yz}^2}')
     st.latex(fr'I_z={p["I"]:.7g},\quad I_y={p["Iyy"]:.7g},\quad I_{{yz}}={p["Izy"]:.7g}\quad(\mathrm{{in^4}})')
@@ -144,17 +162,26 @@ def render_calculations(s):
     st.latex(fr'x_w={p["x"]:.7g}\ \mathrm{{in}},\quad w=({p["w_reference"]:.6g})+({p["lateral_rotation_term"]:.6g})+({p["lateral_bending_term"]:.6g})+({p["lateral_shear_term"]:.6g})=\boxed{{{p["w"]:.8g}\ \mathrm{{in}}}}')
    st.caption('Positive v is upward. Movement is relative to the lifting reference, not solely the member’s local bending bow. The shear integral is zero when shear deformation is disabled.')
  st.markdown('### 6. Equilibrium and numerical checks')
+ st.markdown('**Applied load conservation**')
+ st.caption('Independent factored input sums are compared with the assembled nodal forces and couples. Gravity is positive downward in this comparison. Moments are taken about x = 0, positive clockwise.')
+ checks=s.checks
+ for label,ref,err,unit in [('Force','input_load_downward','load_force_error','lbf'),
+                           ('Moment','input_load_moment','load_moment_error','lbf·in')]:
+  entered=checks[ref];delta=checks[err]
+  st.write(f'{label} · input {entered:.10g} {unit} · assembled {entered+delta:.10g} {unit} · assembled minus input {delta:+.4g} {unit}')
+ st.markdown('**Reaction balance**')
  st.latex(fr'\sum R-W={s.checks["reaction_sum"]:.8g}-{s.checks["total_downward"]:.8g}=\boxed{{{s.checks["vertical_residual"]:.3g}\ \mathrm{{lbf}}}}')
  st.latex(fr'\sum M_O=\boxed{{{s.checks["moment_residual"]:.3g}\ \mathrm{{lbf\,in}}}}')
  st.dataframe(pd.DataFrame(s.checks['beam_equilibrium']),hide_index=True,width='stretch')
  st.caption(f"Maximum free force residual: {s.checks['free_force_residual']:.3g} lbf. Maximum free moment residual: {s.checks['free_moment_residual']:.3g} lbf·in. Contact penetration: {s.checks['max_contact_penetration']:.3g} in. End-displacement recovery mismatch: {s.checks['max_recovery_mismatch']:.3g} in.")
  with st.expander('Advanced formulation, convergence and model scope'):
-  st.write('The force-based beam element integrates variable bending/shear flexibility. Four-point Gauss integration is used inside each element; critical geometry changes are mesh boundaries. Gravity is represented by each element’s mean line load.')
+  st.write('The beam element integrates bending and shear flexibility by four-point Gauss quadrature. The mesh includes load boundaries and section changes. Each element uses its mean gravity load per unit length.')
   st.latex(r'A_s=\frac{I^2}{\int Q(y)^2/b(y)\,dy}')
-  st.write('Effective shear area is a Jourawski energy estimate assuming uniform shear over the material width at each level; this is an approximation for open, hollow and built-up sections.')
+  st.write('The Jourawski energy estimate assumes uniform shear over the material width at each level. Effective shear area is approximate for open, hollow and built-up sections.')
+  st.write('The equivalent minimum-energy problem describes the forces and unilateral constraints.')
   st.latex(r'\min_{d,e}\ \frac12d^TK_bd+\frac12\sum_r k_re_r^2-f^Td')
   st.latex(r'g_0+B_cd\geq0,\qquad B_rd+e\geq0,\qquad e\geq0')
-  st.write('OSQP identifies an initial contact set, followed by a working-set solution of the equilibrium/compatibility equations. Primal gaps, compression multipliers, rod extension compatibility and force balance are verified independently. Tiny numerical stabilization selects otherwise free unloaded positions; a result is rejected if it supplies a material support force. Contacts are enforced as inequalities, without a contact penalty stiffness. ADMM residuals in the table describe the initial state before working-set refinement.')
+  st.write('A sparse mixed beam solver treats internal forces and nodal displacements as independent unknowns. It checks equilibrium, integrated compatibility, bearing gaps, contact forces and rod extension. The active set identifies which seats carry compression and which rods carry tension. If the initial solve fails, OSQP predicts an alternative active set for the mixed solver to verify.')
   st.dataframe(pd.DataFrame(s.iterations),hide_index=True,width='stretch')
   for note in s.warnings:st.write('• '+note)
   st.write('No chain-angle/tilt analysis, lateral-torsional buckling, local cutout stress concentration, lifting-hole bearing/tear-out, weld/HAZ strength, pad bending or tube ovalization is included. A material yield comparison or user-entered allowable is not a complete lifting-capacity assessment.')

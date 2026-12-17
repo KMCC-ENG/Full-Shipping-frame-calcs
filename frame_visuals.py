@@ -190,9 +190,15 @@ def member_fbd(solution,bid):
  for sign in [-1,1]:
   pp=[p for p in bearing if p['F']*sign>1e-7];ff=sum(p['F'] for p in pp)
   if abs(ff)>1e-7:loads.append({'x':sum(p['x']*p['F'] for p in pp)/ff,'F':ff,'label':'Bearing resultant','kind':'Beam bearing'})
- ee=[e for e in solution.elements if e.beam==bid];Q=sum(e.q*e.L for e in ee)
- if abs(Q)>1e-7:loads.append({'x':sum(e.q*e.L*(e.x0+e.x1)/2 for e in ee)/Q,'F':Q,'label':'Distributed load resultant','kind':'Distributed'})
- note='Distributed gravity/loading and beam bearing are shown as equivalent resultants; internal-force calculations retain their actual distributions.'
+ # Resolve each sign separately. A vanishing net distributed force can still
+ # carry a couple, and a near-zero denominator can place an arrow off the beam.
+ for sign in (-1,1):
+  ee=[e for e in solution.elements if e.beam==bid and e.q*sign>0]
+  Q=math.fsum(e.q*e.L for e in ee)
+  if abs(Q)>1e-7:
+   x=math.fsum(e.q*e.L*(e.x0+e.x1)/2 for e in ee)/Q
+   loads.append({'x':x,'F':Q,'label':'Distributed resultant','kind':'Distributed'})
+ note='Arrows show separate upward and downward resultants for distributed loads and beam bearing. Internal forces use the full distributions.'
  return fbd_svg(b['x'],b['x']+b['length'],loads,b['id']+' · '+b['name']+' — free-body diagram',note)
 
 def overall_fbd(solution):
@@ -250,7 +256,7 @@ def make_chart(solution,quantity,beam='All beams',all_labels=False):
   if beam!='All beams' and beam!=bid:continue
   pp=r['samples'];col=COLORS[j%5]
   fig.add_trace(go.Scatter(x=[p['x'] for p in pp],y=[p[quantity] for p in pp],name=bid+' · '+r['beam']['name'],mode='lines',line=dict(color=col,width=2),
-    customdata=[[p['I']] for p in pp],hovertemplate='x=%{x:.5f} in<br>'+title+'=%{y:.6g} '+unit+'<br>I=%{customdata[0]:.5f} in⁴<extra>%{fullData.name}</extra>'))
+    customdata=[[p['I'],p['side']] for p in pp],hovertemplate='x=%{x:.8g} in (%{customdata[1]})<br>'+title+'=%{y:.6g} '+unit+'<br>I=%{customdata[0]:.5f} in⁴<extra>%{fullData.name}</extra>'))
   crit=critical_samples(r,quantity)
   if not all_labels:
    crit=sorted(crit,key=lambda p:abs(p[quantity]),reverse=True)[:6]
