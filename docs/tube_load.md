@@ -1,5 +1,7 @@
 # Tube Load Analyzer
 
+Select this calculator’s card in an open project for a new calculation, or select a saved name below it. See the [project guide](../README.md) for saving, reopening and entering mixed fractions.
+
 ## Using the app
 
 - One input panel contains geometry, fixed-support positions, tube OD/ID,
@@ -34,6 +36,15 @@
   critical-point tables, and verification checks are in **Calculations**.
 - CSV export preserves both one-sided values at discontinuities. Duplicate
   x coordinates with different `side` values are intentional.
+- The solver treats positions that differ only by floating-point roundoff
+  as coincident. A force entered directly on a clamp goes into its reaction
+  without producing a fictitious interval of internal shear. Enter a point
+  load for a concentrated force and use an actual contact length when a
+  load is distributed.
+- If the app cannot resolve a load interval or the support spacing, it
+  reports an error. A failed numerical check blocks the result, allowable
+  comparison and CSV export. Check the geometry, units and load intervals
+  before repeating the analysis.
 
 ### Welded end fittings
 
@@ -87,6 +98,21 @@ support reactions, two external reaction moments and two integration constants:
 global force/moment equilibrium and zero displacement/rotation at A and B.
 It does **not** assume the total support reactions are equal. Extrema are found
 from polynomial roots, rather than from plot samples.
+
+The solver uses 60-digit decimal arithmetic for the six-equation elimination
+and propagation from one interval to the next. This protects short load
+intervals and closely spaced supports against cancellation. The numerical
+curves use floating-point polynomials that start at each interval's left
+boundary. The worksheet prints all nonzero coefficients, including small
+high-order terms, with up to 12 significant digits. Use the exported values
+for comparisons that need more precision.
+
+Force and moment balance use relative tolerances of 10⁻⁸ with unit scale
+floors of 1 lbf and 1 lbf·in. At each clamp the app checks both sides for
+displacement and rotation and reports the larger absolute residual with
+its sign. The limits are 10⁻⁸ in and 10⁻⁸ rad. These checks address numerical
+consistency only. They cannot determine whether a real attachment restrains
+rotation as assumed.
 
 Assumptions: straight, constant cross-section, homogeneous linear elastic
 Euler–Bernoulli beam; small deflections; two ideal clamps; vertical loads only.

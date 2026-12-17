@@ -1,4 +1,6 @@
-# Frame Load Analyzer — agreed scope
+# Frame Load Analyzer — original scope
+
+This historical specification records the starting requirements. See [the current frame guide](shipping_frame.md) and [Phase 1 verification](../verification/PHASE1.md) for implemented behavior, supported configurations and limitations.
 
 Standalone Python/Streamlit app, importable solver and render_app(), sf_ UI keys, inch/lbf/psi. Existing tube stress/CG apps are unchanged. Deliver source ZIP, installation instructions, reusable examples and verification results.
 

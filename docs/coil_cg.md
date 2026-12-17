@@ -1,5 +1,7 @@
 # Coil Center of Gravity
 
+Select this calculator’s card in an open project for a new calculation, or select a saved name below it. See the [project guide](../README.md) for saving, reopening and entering mixed fractions.
+
 ## Inputs and behavior
 
 - Tube length and component positions use inches. Weights use pound-force (lbf).
@@ -26,8 +28,15 @@
 - Results give total weight, additional-parts weight, and signed CG distances
   from both ends. **CG from left** is positive toward the right. **CG from
   right** is positive toward the left; a negative result is beyond the right end.
+  A balance exactly at either end counts as within the tube. When the result
+  is close enough for rounding to affect that decision, the calculator checks
+  the decimal inputs with exact arithmetic before reporting the position.
 - **Weight distribution** separates point weights (lbf) from uniform
-  intensities (lbf/in) so their vertical units are not mixed.
+  intensities (lbf/in). Point weights at exactly the same position share a
+  diamond marker showing their total and a label with the number of parts.
+  Hover for individual weights or see **Component summary** for the full list.
+  For example, two 35 lbf parts at x = 20 in give a 70 lbf marker. The
+  schematic, calculations and CSV keep each component separate.
 - **Component summary** lists every entry. **Calculations** contains all
   formulas, substitutions, first moments and the moment check.
 - **Download results as CSV** exports component weights, locations, moments,
@@ -47,7 +56,7 @@ Assembly CG from left = first moment / total weight
 
 The engine also checks that the moments about the calculated CG sum to zero
 within a floating-point tolerance. No supports or fixed points are required.
-The result can lie outside the tube length if the omitted components extend
+The result can lie outside the tube length if the added components extend
 beyond it. It remains between the extreme positive-weight component CGs.
 
 This is a longitudinal, one-dimensional CG calculation for a straight tube
