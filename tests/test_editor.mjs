@@ -50,13 +50,57 @@ tool('line');for(let [x,y] of [[6,0],[8,0],[8,2],[6,2]]){field('.sf-z',x);field(
 field('.sf-r',.2);act('fillet');assert.ok(shape().points.length>4);
 tool('arc');field('.sf-z',10);field('.sf-y',0);field('.sf-r',2);field('.sf-a0',0);field('.sf-a1',90);act('numeric');
 assert.equal(shape().type,'arc');assert.equal(shape().a1,90);
+// Formula-like text remains invalid, and the leading sign covers both
+// terms of a mixed dimension. Verify blur and Enter with the actual handlers.
+function enter(selector,text,key='Enter'){
+ const input=root.querySelector(selector);
+ assert.equal(input.type,'text',selector);
+ input.value=text;
+ const event=key==='blur'?new dom.window.Event('blur'):
+     new dom.window.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true});
+ input.dispatchEvent(event);
+ return input;
+}
+for(const [form,value] of [['1.25',1.25],['1-1/4',1.25],['1+1/4',1.25],
+  ['1 1/4',1.25],['-1-1/4',-1.25],['-1+1/4',-1.25],['−1 1/4',-1.25],
+  ['-3/8',-.375],['1 / 3',1/3],['-12.5e-3',-.0125],['1 - 3 / 8',1.375],
+  ['5/4',1.25],['0',0],['.125',.125]]){
+ for(const mode of ['blur','Enter']){
+  const input=enter('.sf-z',form,mode);
+  assert.equal(input.value,String(value));
+  assert.equal(input.hasAttribute('aria-invalid'),false);
+ }
+}
+for(const text of ['', '1/0','2+1/0','3/4/5','2.5+1/8','1-2','2**3','1e999','Infinity','NaN','1+-2/3','0x10']){
+ const input=enter('.sf-z',text);
+ assert.equal(input.value,text);
+ assert.equal(input.getAttribute('aria-invalid'),'true');
+ const before=JSON.stringify(root._sf.shapes),n=sent.length;
+ act('numeric');act('vertex');
+ assert.equal(sent.length,n);assert.equal(root._sf.draft.length,0);
+ assert.equal(JSON.stringify(root._sf.shapes),before);
+}
+assert.equal(enter('.sf-z','1/4').hasAttribute('aria-invalid'),false);
+assert.equal(enter('.sf-w','1-1/4','ArrowUp').value,'1.75');
+assert.equal(enter('.sf-w','1/0','ArrowUp').value,'1/0');
+assert.equal(enter('.sf-w','1/3','ArrowUp').value,String(1/3+.5));
+assert.equal(enter('.sf-a0','1/2','ArrowUp').value,'15.5');
+assert.equal(enter('.sf-grid-step','3/8','blur').value,'0.375');
+assert.equal(root.querySelector('pattern').getAttribute('width'),'0.375');
+assert.equal(enter('.sf-grid-step','1/0').getAttribute('aria-invalid'),'true');
+assert.equal(root.querySelector('pattern').getAttribute('width'),'0.375');
+enter('.sf-grid-step','1/8');
+// Add a new independent section in the existing component. These controls
+// must not inherit field contents or history when the model is replaced.
 // The mount must retain local tools/history on Streamlit redraws, and replace
 // geometry only for a new design revision/beam.
 const count=root._sf.shapes.length;
 mount({parentElement:document.body,data:{beam:'B1',revision:4,shapes:[]},setStateValue:send});assert.equal(root._sf.shapes.length,count);
 mount({parentElement:document.body,data:{beam:'B1',revision:5,shapes:[]},setStateValue:send});assert.equal(root._sf.shapes.length,0);
 assert.equal(root.querySelector('pattern').getAttribute('width'),'0.125');
-assert.equal(sent.length,17);
+assert.equal(root.querySelector('.sf-z').value,'0');
+assert.equal(root.querySelector('.sf-w').value,'3');
+assert.equal(sent.length,25); // Includes eight draft-point edits now sent to the project.
 // Mock only the SVG viewport transforms that jsdom does not implement. The
 // actual pointer, snap, ortho, selection, drag, pan and zoom handlers run below.
 svg.createSVGPoint=()=>({x:0,y:0,matrixTransform(m){return {x:this.x*m.a+m.e,y:this.y*m.d+m.f};}});
@@ -105,6 +149,84 @@ near(after[0][0],before[0][0]);near(after[0][1],before[0][1]);near(Math.hypot(af
 // replace the material model.
 field('.sf-corner',1);field('.sf-r',2);act('arc-edge');dimension('[data-dim-kind="r"][data-edge="0"]',3);near(shape().arcs[0].r,3);
 const prior=JSON.stringify(root._sf.shapes);root.querySelector('[data-dim-kind="r"][data-edge="0"]').click();field('.sf-dimension-value',.01);root.querySelector('[data-dimension="apply"]').click();assert.equal(JSON.stringify(root._sf.shapes),prior);root.querySelector('[data-dimension="cancel"]').click();
+// F6. Keep an independent semicircular notch when filleting an unrelated corner.
+function square(){
+ act('clear');tool('line');field('.sf-op','add');
+ for(const [z,y] of [[0,0],[2,0],[2,2],[0,2]]){
+  field('.sf-z',z);field('.sf-y',y);act('vertex');
+ }
+ act('close');
+}
+function curve(action,index,radius){
+ field('.sf-corner',index);field('.sf-r',radius);act(action);
+}
+function rejected(action,index,radius){
+ const original=JSON.stringify(root._sf.shapes),count=sent.length;
+ const h=root._sf.history.length,r=root._sf.redo.length;
+ curve(action,index,radius);
+ assert.equal(JSON.stringify(root._sf.shapes),original);
+ assert.equal(sent.length,count);assert.equal(root._sf.history.length,h);assert.equal(root._sf.redo.length,r);
+}
+square();
+curve('arc-edge',1,1);curve('reverse-arc',1,1.5);
+const notch=JSON.stringify(shape());
+assert.equal(shape().arcs[0].r,1);
+assert.equal(shape().arcs[0].clockwise,true);
+curve('fillet',3,.25);
+const notched=JSON.stringify(shape());
+assert.equal(shape().points.length,5);
+assert.deepEqual(shape().arcs,{0:{r:1,clockwise:true,large:false},2:{r:.25,clockwise:false,large:false}});
+assert.deepEqual(shape().points,[[0,0],[2,0],[2,1.75],[1.75,2],[0,2]]);
+assert.equal(JSON.stringify(sent.at(-1).payload.shapes[0]),notched);
+if(process.env.SF_FILLET_QA_OUT)fs.writeFileSync(process.env.SF_FILLET_QA_OUT,JSON.stringify(sent.at(-1).payload));
+act('undo');assert.equal(JSON.stringify(shape()),notch);
+// Select again without editing, then try a corner adjoining an arc.
+root._sf.selected=shape().id;
+rejected('fillet',1,.125);rejected('fillet',2,.125);
+rejected('fillet',0,.125);rejected('arc-edge',6,1);
+rejected('fillet',3,2);rejected('arc-edge',2,.125);
+act('redo');assert.equal(JSON.stringify(shape()),notched);
+// The closing edge is also reindexed. A mirror reverses the sweep exactly once.
+square();curve('arc-edge',4,1.5);act('rotate');act('mirror');curve('fillet',2,.25);
+assert.equal(shape().arcs[3],undefined);
+assert.deepEqual(shape().arcs[4],{r:1.5,clockwise:true,large:false});
+assert.deepEqual(shape().arcs[1],{r:.25,clockwise:true,large:false});
+assert.equal(shape().rotation,0);assert.equal(shape().mirror,false);
+rejected('fillet',1,.1);
+// Inserting the first corner should move both later arcs.
+square();curve('arc-edge',2,2);curve('arc-edge',3,3);curve('fillet',1,.125);
+assert.equal(shape().arcs[0].r,.125);
+assert.equal(shape().arcs[2].r,2);assert.equal(shape().arcs[3].r,3);
+// Reject an oversize radius and a dimension that would silently trim a fillet.
+act('clear');tool('rectangle');field('.sf-w',2);field('.sf-h',2);act('numeric');
+rejected('fillet',1,1.2);curve('fillet',1,.5);
+const rounded=JSON.stringify(shape());
+click('[data-dim-kind="w"]');field('.sf-dimension-value',.7);click('[data-dimension="apply"]');
+assert.equal(JSON.stringify(shape()),rounded);click('[data-dimension="cancel"]');
+// Build sections directly from fractions. Decimal normalization must reach
+// both the display and project payload, including live and existing edges.
+act('clear');tool('rectangle');field('.sf-z','-1-1/4');field('.sf-y','-1+1/4');
+field('.sf-w','3-1/2');field('.sf-h','2+1/2');act('numeric');
+let plate=sent.at(-1).payload.shapes[0];
+assert.deepEqual([plate.x,plate.y,plate.w,plate.h],[-1.25,-1.25,3.5,2.5]);
+assert.equal(root.querySelector('.sf-w').value,'3.5');
+dimension('[data-dim-kind="h"]','2 3/4');near(shape().h,2.75);
+click('[data-dim-kind="w"]');const nSent=sent.length;
+assert.equal(enter('.sf-dimension-value','1/0').getAttribute('aria-invalid'),'true');
+assert.equal(sent.length,nSent);
+assert.equal(root.querySelector('.sf-dimension-edit').hidden,false);
+assert.equal(enter('.sf-dimension-value','4-1/4','blur').value,'4.25');
+click('[data-dimension="apply"]');near(shape().w,4.25);
+field('.sf-r','1/4');act('fillet');near(shape().radius,.25);
+tool('arc');field('.sf-a0','-15-1/2');field('.sf-a1','74 1/2');act('numeric');
+assert.equal(shape().a0,-15.5);assert.equal(shape().a1,74.5);
+act('clear');tool('line');point('down',[0,0]);point('move',[4,0]);
+assert.deepEqual(sent.at(-1).payload.draft,[[0,0]]);
+dimension('[data-dim-source="live"]','3-1/4');
+near(sent.at(-1).payload.draft[1][0],3.25);
+dimension('[data-dim-source="draft"]','3+1/8');
+near(sent.at(-1).payload.draft[1][0],3.125);
+act('clear-draft');assert.deepEqual(sent.at(-1).payload.draft,[]);
 // A dimensioned plate with a central circular hole is round-tripped through
 // the Python section calculator by the optional verification harness.
 act('clear');tool('rectangle');field('.sf-op','add');field('.sf-z',0);field('.sf-y',0);field('.sf-w',4);field('.sf-h',3);act('numeric');dimension('[data-dim-kind="w"]',5.5);dimension('[data-dim-kind="h"]',3.25);
@@ -148,4 +270,17 @@ assert.equal(visit.host.querySelector('.sf-w').value,'3');
 assert.equal(visit.host.querySelectorAll('.sf-draft circle').length,0);
 visit.unmount();
 visit.host.remove();
-console.log('Sketcher checks passed, including draft and field persistence across Home and isolation for a new design.');
+// Switch calculation without tearing down the DOM. Restore the new
+// calculation’s saved draft, never the old calculation’s fields or undo stack.
+const reused=mountDraft('projectA');
+reused.host.querySelector('.sf-w').value='8.875';
+reused.host.querySelector('[data-act="numeric"]').click();
+assert.equal(reused.host.querySelector('.sf-editor')._sf.history.length,1);
+mount({parentElement:reused.host,data:{beam:'B1',revision:6,view_id:'projectB',
+       draft:[[2.25,3],[4,3]],shapes:[]},setStateValue:send});
+assert.equal(reused.host.querySelector('.sf-w').value,'3');
+assert.equal(reused.host.querySelector('.sf-editor')._sf.history.length,0);
+assert.equal(reused.host.querySelectorAll('.sf-draft circle').length,2);
+assert.ok(reused.host.querySelector('[data-tool="line"]').classList.contains('active'));
+reused.unmount();reused.host.remove();
+console.log('Sketcher checks passed, including fractions, invalid dimensions, draft updates and design isolation.');

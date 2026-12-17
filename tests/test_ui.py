@@ -3,6 +3,7 @@ from pathlib import Path
 from io import BytesIO
 import copy,sys
 import pytest
+from field_checks import enter, shown, numeric_fields
 from streamlit.testing.v1 import AppTest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from frame_models import base_model,default_model,new_beam,two_layer_example,model_json,load_model,reset_tab
@@ -31,20 +32,21 @@ def test_frame_opens_directly_with_empty_model():
 def test_blank_beams_coils_rods_and_valid_zero_positions():
  a=started();a.button(key='sf_add_beam').click().run()
  assert a.selectbox(key='sf_beam_B1_type').value is None
- for key in ['x','y','length']:assert a.number_input(key='sf_beam_B1_'+key).value is None
+ for key in ['x','y','length']:assert shown(a,'sf_beam_B1_'+key) is None
  a.selectbox(key='sf_beam_B1_type').select('Angle').run()
- for key in ['h','w','t']:assert a.number_input(key='sf_beam_B1_Angle_0_'+key).value is None
- a.number_input(key='sf_beam_B1_x').set_value(0.).run()
- a.number_input(key='sf_beam_B1_y').set_value(0.).run()
- a.number_input(key='sf_beam_B1_length').set_value(48.).run()
- for key,val in [('h',3.),('w',3.),('t',.375)]:a.number_input(key='sf_beam_B1_Angle_0_'+key).set_value(val).run()
- assert a.selectbox(key='sf_beam_B1_Angle_0_rot').value is None
- a.selectbox(key='sf_beam_B1_Angle_0_rot').select(0).run()
+ for key in ['h','w','t']:assert shown(a,'sf_beam_B1_Angle_0_'+key) is None
+ enter(a,'sf_beam_B1_x',0.).run()
+ enter(a,'sf_beam_B1_y',0.).run()
+ enter(a,'sf_beam_B1_length',48.).run()
+ for key,val in [('h',3.),('w',3.),('t',.375)]:enter(a,'sf_beam_B1_Angle_0_'+key,val).run()
+ assert a.selectbox(key='sf_beam_B1_Angle_0_rot').value==0
+ a.selectbox(key='sf_beam_B1_Angle_0_rot').select(90).run()
+ assert a.session_state.sf_model['beams'][0]['components'][0]['rotation']==90
  assert a.session_state.sf_model['beams'][0]['x']==0.
  a.button(key='sf_add_coil').click().run()
- for key in ['x','y','r']:assert a.number_input(key='sf_coil_C1_'+key).value is None
+ for key in ['x','y','r']:assert shown(a,'sf_coil_C1_'+key) is None
  a.button(key='sf_add_beam').click().run();a.button(key='sf_add_rod').click().run()
- for key in ['x','d','tpi']:assert a.number_input(key='sf_rod_T1_'+key).value is None
+ for key in ['x','d','tpi']:assert shown(a,'sf_rod_T1_'+key) is None
  assert a.selectbox(key='sf_rod_T1_weld').value is None
  assert a.selectbox(key='sf_rod_T1_nut').value is None
  assert not a.exception and not a.metric
@@ -56,10 +58,10 @@ def test_loaded_values_survive_unrelated_edits_and_tab_changes():
  m['beams'][0]['components'][0].update(h=3.625,w=4.25,t=.4375)
  m['materials']['frame']['E']=30.25e6
  a=started(m);before=copy.deepcopy(a.session_state.sf_model)
- a.number_input(key='sf_load_factor').set_value(1.375).run()
+ enter(a,'sf_load_factor',1.375).run()
  after=a.session_state.sf_model
  for key in ['beams','coils','rods','pins','blocks','materials']:assert after[key]==before[key]
- a.number_input(key='sf_beam_B1_length').set_value(62.375).run()
+ enter(a,'sf_beam_B1_length',62.375).run()
  expected=copy.deepcopy(before['beams']);expected[0]['length']=62.375
  assert a.session_state.sf_model['beams']==expected
  a.number_input(key='sf_mesh').set_value(80).run()
@@ -75,18 +77,18 @@ def test_import_callback_replaces_stale_widgets_transactionally(monkeypatch):
   st.session_state[kwargs['key']]=file['value']
  monkeypatch.setattr(st,'file_uploader',uploader)
  a=started(two_layer_example())
- a.number_input(key='sf_beam_B1_length').set_value(75.25).run()
+ enter(a,'sf_beam_B1_length',75.25).run()
  m=two_layer_example();m['beams'][0].update(length=66.375,y=-2.)
  m['beams'][0]['components'][0]['t']=.5
  file['value']=BytesIO(model_json(m).encode());a.run()
  a.button(key='sf_import_model').click().run()
  assert not a.exception and not a.error
- assert a.number_input(key='sf_beam_B1_length').value==66.375
+ assert shown(a,'sf_beam_B1_length')==66.375
  imported=copy.deepcopy(a.session_state.sf_model['beams'])
- a.number_input(key='sf_load_factor').set_value(1.5).run()
+ enter(a,'sf_load_factor',1.5).run()
  assert a.session_state.sf_model['beams']==imported
  assert a.session_state.sf_model['beams'][0]['y']==-2.
- assert a.number_input(key='sf_beam_B1_Angle_0_t').value==.5
+ assert shown(a,'sf_beam_B1_Angle_0_t')==.5
 
 
 def test_new_tabs_and_moved_controls():
@@ -111,13 +113,13 @@ def test_two_stage_coupling_and_constraint_inputs_round_trip():
  a.checkbox(key='sf_free_lateral').uncheck().run()
  a.button(key='sf_lateral_add').click().run()
  assert a.selectbox(key='sf_constraint_L1_beam').value is None
- assert a.number_input(key='sf_constraint_L1_x').value is None
+ assert shown(a,'sf_constraint_L1_x') is None
  a.selectbox(key='sf_constraint_L1_beam').select('B1').run()
- a.number_input(key='sf_constraint_L1_x').set_value(0.).run()
+ enter(a,'sf_constraint_L1_x',0.).run()
  a.selectbox(key='sf_constraint_L1_kind').select('Displacement and rotation').run()
  a.checkbox(key='sf_free_lateral').check().run()
  a.checkbox(key='sf_free_lateral').uncheck().run()
- assert a.number_input(key='sf_constraint_L1_x').value==0.
+ assert shown(a,'sf_constraint_L1_x')==0.
  assert a.session_state.sf_model['analysis']['lateral_constraints']==[{'id':'L1','beam':'B1','x':0.,'kind':'Displacement and rotation'}]
  assert load_model(model_json(a.session_state.sf_model))==a.session_state.sf_model
  assert not a.exception
@@ -150,7 +152,7 @@ def test_calculations_and_directional_result_charts():
  assert len(a.latex)>40 and not a.exception
  assert any('I_{yz}' in q.value for q in a.latex)
  before=copy.deepcopy(a.session_state.sf_model['beams'])
- a.number_input(key='sf_load_factor').set_value(1.25).run()
+ enter(a,'sf_load_factor',1.25).run()
  assert not a.metric and a.session_state.sf_model['beams']==before
 
 
@@ -160,7 +162,8 @@ def test_editor_blank_close_and_dimension_steps():
  a.button(key='sf_beam_B1_open_sketcher').click().run()
  assert a.session_state.sf_editor_open
  assert a.session_state.sf_model['beams'][0]['components'][0]['drawing']==[]
- assert a.number_input(key='sf_beam_B1_length').step==.5
+ a.button(key='sf_beam_B1_length__plus').click().run()
+ assert shown(a,'sf_beam_B1_length')==.5
  assert not a.exception
 
 
