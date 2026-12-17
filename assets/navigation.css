@@ -41,3 +41,12 @@
 [data-testid="stApp"]:has(.st-key-suite_home) [data-testid="stSidebarContent"] {
     background-image: linear-gradient(to bottom, white 0 59px, #d2dfe9 59px 60px, transparent 60px);
 }
+
+/* Do not let scrolling controls slide in front of the fixed navigation area. */
+[data-testid="stApp"]:has(.st-key-suite_home) [data-testid="stSidebarHeader"] {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: #fff;
+    border-bottom: 1px solid #d2dfe9;
+}

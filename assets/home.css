@@ -13,7 +13,7 @@
     padding: 0 0 clamp(1.25rem, 3vw, 2.5rem);
 }
 
-.st-key-suite_homepage button {
+.st-key-suite_homepage [class*="st-key-open_"] button {
     position: relative;
     display: flex;
     align-items: flex-start;
@@ -31,7 +31,7 @@
     transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
-.st-key-suite_homepage button p {
+.st-key-suite_homepage [class*="st-key-open_"] button p {
     display: block;
     margin: 0;
     max-width: 7.8em;
@@ -45,12 +45,12 @@
     white-space: normal;
 }
 
-.st-key-suite_homepage button > div,
-.st-key-suite_homepage button [data-testid="stMarkdownContainer"] {
+.st-key-suite_homepage [class*="st-key-open_"] button > div,
+.st-key-suite_homepage [class*="st-key-open_"] button [data-testid="stMarkdownContainer"] {
     width: 100%;
 }
 
-.st-key-suite_homepage button::before {
+.st-key-suite_homepage [class*="st-key-open_"] button::before {
     content: "";
     position: absolute;
     inset: 43% 6% 8%;
@@ -60,7 +60,7 @@
     pointer-events: none;
 }
 
-.st-key-suite_homepage button::after {
+.st-key-suite_homepage [class*="st-key-open_"] button::after {
     content: "";
     position: absolute;
     top: clamp(1.6rem, 2.65vw, 2.8rem);
@@ -73,14 +73,14 @@
     pointer-events: none;
 }
 
-.st-key-suite_homepage button:hover,
-.st-key-suite_homepage button:focus-visible {
+.st-key-suite_homepage [class*="st-key-open_"] button:hover,
+.st-key-suite_homepage [class*="st-key-open_"] button:focus-visible {
     border-color: #195998;
     box-shadow: 0 3px 12px #123c6424;
     color: #10243a;
 }
 
-.st-key-suite_homepage button:focus-visible {
+.st-key-suite_homepage [class*="st-key-open_"] button:focus-visible {
     outline: 3px solid #2463aa;
     outline-offset: 3px;
 }
@@ -94,15 +94,15 @@
         flex: 1 1 auto;
         min-width: 0;
     }
-    .st-key-suite_homepage button {
+    .st-key-suite_homepage [class*="st-key-open_"] button {
         align-items: center;
         min-height: 7.3rem;
         padding: 1rem 46% 1rem 1.1rem;
     }
-    .st-key-suite_homepage button::before {
+    .st-key-suite_homepage [class*="st-key-open_"] button::before {
         inset: 17% 10% 17% 59%;
     }
-    .st-key-suite_homepage button::after {
+    .st-key-suite_homepage [class*="st-key-open_"] button::after {
         top: calc(50% - 0.28rem);
         right: 4%;
         width: 0.48rem;
