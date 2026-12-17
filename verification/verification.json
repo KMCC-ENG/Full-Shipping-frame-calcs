@@ -1,875 +1,1195 @@
 {
-  "date": "2026-11-06",
-  "units": "in-lbf-psi",
-  "python": "3.12.14",
+  "scope": "Illustrative examples, Phase 1, in-lbf-psi",
+  "date": "2026-12-17",
+  "python": "3.12.16",
   "packages": {
-    "streamlit": "1.67.0",
+    "streamlit": "1.68.0",
     "numpy": "2.3.5",
-    "scipy": "1.17.0",
     "pandas": "2.2.3",
     "plotly": "6.9.0",
+    "scipy": "1.17.0",
     "shapely": "2.2.0",
-    "osqp": "1.1.3"
+    "osqp": "1.1.3",
+    "pytest": "9.2.0"
   },
-  "cases": [
+  "examples": [
     {
-      "name": "two_layer",
-      "seconds": 17.80387806699946,
-      "mesh_72": {
-        "checks": {
-          "total_downward": 1051.1907197865482,
-          "coil_load_per_frame": 1000.0,
-          "reaction_sum": 1051.1907131389523,
-          "vertical_residual": -6.647595910180826e-06,
-          "moment_residual": -0.0001594838577148039,
-          "free_residual": 5.445654949198797e-08,
-          "stabilizer_max_force": 5.433256321679758e-08,
-          "max_contact_penetration": 0,
-          "max_recovery_mismatch": 6.938893903907228e-18,
-          "beam_equilibrium": [
-            {
-              "beam": "B1",
-              "force_residual": -3.1896489929295058e-06,
-              "moment_residual": -7.654141495549993e-05
-            },
-            {
-              "beam": "B2",
-              "force_residual": -3.2961370415307556e-06,
-              "moment_residual": -7.905899713023246e-05
-            }
-          ],
-          "dofs": 368,
-          "elements": 180,
-          "iterations": 20000,
-          "mesh_divisions": 72,
-          "free_force_residual": 5.445654949198797e-08,
-          "free_moment_residual": 4.920668608687784e-09
-        },
-        "solver": [
+      "name": "four_layer_illustrative",
+      "n": 72,
+      "tag": "std",
+      "checks": {
+        "input_load_downward": 2113.7297173432667,
+        "input_load_moment": 55269.9590503998,
+        "load_force_error": 0.0,
+        "load_moment_error": 0.0,
+        "total_downward": 2113.7297173432667,
+        "coil_load_per_frame": 1982.4,
+        "reaction_sum": 2113.7297173432667,
+        "vertical_residual": 0.0,
+        "moment_residual": 0.0,
+        "free_residual": 1.819010220227568e-12,
+        "stabilizer_max_force": 0.0,
+        "max_contact_penetration": 0,
+        "max_recovery_mismatch": 2.7755575615628914e-17,
+        "beam_equilibrium": [
           {
-            "iteration": 20000,
-            "residual": 5.445654949198797e-08,
-            "active": 9,
-            "energy": -21.135444122423475,
-            "status": "Verified working-set solution",
-            "primal_residual": 5.504435203126934e-08,
-            "dual_residual": 4.588672160031426e-06,
-            "polished": 1
-          }
-        ],
-        "beams": {
-          "B1": {
-            "peak_stress_psi": 25780.033826564784,
-            "peak_moment_lbf_in": 3731.1438197470893,
-            "peak_movement_in": 0.05433256321679758
+            "beam": "B1",
+            "force_residual": -4.298783551348606e-13,
+            "moment_residual": -4.433786671143025e-12
           },
-          "B2": {
-            "peak_stress_psi": 15710.817245140657,
-            "peak_moment_lbf_in": 2567.5006099367233,
-            "peak_movement_in": 0.05427749477597365
-          }
-        },
-        "lifting_reactions_lbf": [
-          525.5953565681774,
-          525.5953565707749
-        ],
-        "maximum_rod_tension_lbf": 351.07096875400947
-      },
-      "mesh_144": {
-        "checks": {
-          "total_downward": 1051.19100086822,
-          "coil_load_per_frame": 1000.0,
-          "reaction_sum": 1051.1909893300588,
-          "vertical_residual": -1.1538161288626725e-05,
-          "moment_residual": -0.00027708907873602584,
-          "free_residual": 5.540930002323474e-08,
-          "stabilizer_max_force": 5.433192883585734e-08,
-          "max_contact_penetration": 0,
-          "max_recovery_mismatch": 1.3877787807814457e-17,
-          "beam_equilibrium": [
-            {
-              "beam": "B1",
-              "force_residual": -5.608176106619567e-06,
-              "moment_residual": -0.00013470656472236442
-            },
-            {
-              "beam": "B2",
-              "force_residual": -5.768177206988412e-06,
-              "moment_residual": -0.00013849911675833937
-            }
-          ],
-          "dofs": 636,
-          "elements": 314,
-          "iterations": 20000,
-          "mesh_divisions": 144,
-          "free_force_residual": 5.540930002323474e-08,
-          "free_moment_residual": 5.38877891007733e-09
-        },
-        "solver": [
           {
-            "iteration": 20000,
-            "residual": 5.540930002323474e-08,
-            "active": 9,
-            "energy": -21.13519064062565,
-            "status": "Verified working-set solution",
-            "primal_residual": 0.00014375491318594988,
-            "dual_residual": 0.00031297373859640645,
-            "polished": 1
-          }
-        ],
-        "beams": {
-          "B1": {
-            "peak_stress_psi": 25780.20052452311,
-            "peak_moment_lbf_in": 3731.1679459395205,
-            "peak_movement_in": 0.054332056712632165
+            "beam": "B2",
+            "force_residual": -2.8421709430404007e-13,
+            "moment_residual": -1.1823431123048067e-11
           },
-          "B2": {
-            "peak_stress_psi": 15710.633332777203,
-            "peak_moment_lbf_in": 2567.4784351003123,
-            "peak_movement_in": 0.054276859881245164
+          {
+            "beam": "B3",
+            "force_residual": -2.1316282072803006e-14,
+            "moment_residual": 1.2505552149377763e-11
+          },
+          {
+            "beam": "B4",
+            "force_residual": -3.552713678800501e-15,
+            "moment_residual": 1.1368683772161603e-13
+          }
+        ],
+        "dofs": 610,
+        "elements": 297,
+        "iterations": 74,
+        "mesh_divisions": 72,
+        "free_force_residual": 2.2737367544323206e-13,
+        "free_moment_residual": 1.819010220227568e-12,
+        "bending_mode": "Simplified planar bending"
+      },
+      "reactions": [
+        [
+          "R1",
+          1057.8948962034262
+        ],
+        [
+          "R2",
+          1055.8348211398404
+        ]
+      ],
+      "beams": {
+        "B1": {
+          "peak_stress": {
+            "x": 12.71875,
+            "stress": 121062.99083936056,
+            "side": "left"
+          },
+          "peak_moment": {
+            "x": 12.71875,
+            "M": 11552.077224792818,
+            "side": "left"
+          },
+          "peak_deflection": {
+            "x": 13.904860130222247,
+            "v": -0.1222770418147418,
+            "side": "interior"
           }
         },
-        "lifting_reactions_lbf": [
-          525.5954946688784,
-          525.5954946611804
-        ],
-        "maximum_rod_tension_lbf": 351.06511801724275
+        "B2": {
+          "peak_stress": {
+            "x": 28.84375,
+            "stress": 3765.202843694398,
+            "side": "left"
+          },
+          "peak_moment": {
+            "x": 28.84375,
+            "M": 16619.8406772448,
+            "side": "left"
+          },
+          "peak_deflection": {
+            "x": 3.0,
+            "v": -0.1368034696439239,
+            "side": "right"
+          }
+        },
+        "B3": {
+          "peak_stress": {
+            "x": 28.84375,
+            "stress": 7943.418252684471,
+            "side": "right"
+          },
+          "peak_moment": {
+            "x": 28.84375,
+            "M": 1792.704753953501,
+            "side": "right"
+          },
+          "peak_deflection": {
+            "x": 3.0,
+            "v": -0.13675868786769005,
+            "side": "right"
+          }
+        },
+        "B4": {
+          "peak_stress": {
+            "x": 28.748577475339555,
+            "stress": 2825.049757893115,
+            "side": "interior"
+          },
+          "peak_moment": {
+            "x": 23.46875,
+            "M": 787.1416966130079,
+            "side": "left"
+          },
+          "peak_deflection": {
+            "x": 3.0,
+            "v": -0.13673623413745192,
+            "side": "right"
+          }
+        }
       },
-      "refinement": [
+      "rods": [
+        0.0,
+        1992.613519034302,
+        0.0,
+        24.062848017727877,
+        136.84705430837863,
+        0.0
+      ],
+      "contacts": [
+        1963.4469550306194,
+        1715.6469550306194,
+        247.8,
+        0.0,
+        247.8,
+        0.0,
+        1615.2743243002878,
+        1367.474324300288,
+        311.19152667509996,
+        63.391526675099975,
+        310.04268087399817,
+        62.24268087399816,
+        247.8,
+        0.0,
+        302.7844652796467,
+        54.984465279646734
+      ],
+      "weights": [
         {
-          "beam": "B1",
-          "quantity": "peak_stress",
-          "coarse": 25780.033826564784,
-          "refined": 25780.20052452311,
-          "change_percent": 0.0006466123417684494
+          "member": "B1",
+          "name": "Beam 1",
+          "weight": 28.63910971223001,
+          "x": 25.92234519619571,
+          "included": true
         },
         {
-          "beam": "B1",
-          "quantity": "peak_deflection",
-          "coarse": 0.05433256321679758,
-          "refined": 0.054332056712632165,
-          "change_percent": -0.0009322381593136476
+          "member": "B2",
+          "name": "Beam 2",
+          "weight": 49.286578125,
+          "x": 26.171874999999996,
+          "included": true
         },
         {
-          "beam": "B2",
-          "quantity": "peak_stress",
-          "coarse": 15710.817245140657,
-          "refined": 15710.633332777203,
-          "change_percent": -0.0011706234851195508
+          "member": "B3",
+          "name": "Beam 3",
+          "weight": 27.82226015889918,
+          "x": 26.428647105980602,
+          "included": true
         },
         {
-          "beam": "B2",
-          "quantity": "peak_deflection",
-          "coarse": 0.05427749477597365,
-          "refined": 0.054276859881245164,
-          "change_percent": -0.0011697337131776192
-        },
+          "member": "B4",
+          "name": "Beam 4",
+          "weight": 19.70877050263836,
+          "x": 23.499994626296672,
+          "included": true
+        }
+      ],
+      "history": [
         {
-          "beam": "T1",
-          "quantity": "rod_tension",
-          "coarse": 0.0,
-          "refined": 0.0,
-          "change_percent": 0.0
-        },
-        {
-          "beam": "T2",
-          "quantity": "rod_tension",
-          "coarse": 351.0709687532858,
-          "refined": 351.06511801724275,
-          "change_percent": -0.0016665671816351228
-        },
-        {
-          "beam": "T3",
-          "quantity": "rod_tension",
-          "coarse": 94.95598469031084,
-          "refined": 94.95687062912098,
-          "change_percent": 0.0009329907401888043
-        },
-        {
-          "beam": "T4",
-          "quantity": "rod_tension",
-          "coarse": 351.07096875400947,
-          "refined": 351.06511801272774,
-          "change_percent": -0.0016665686738838422
-        },
-        {
-          "beam": "T5",
-          "quantity": "rod_tension",
-          "coarse": 0.0,
-          "refined": 0.0,
-          "change_percent": 0.0
+          "iteration": 74,
+          "residual": 1.819010220227568e-12,
+          "active": 24,
+          "energy": -98.17548178264896,
+          "status": "Verified mixed beam/contact solution",
+          "compatibility_error": 2.4846480662953422e-17,
+          "stabilization_used": 0.0,
+          "OSQP_prediction_steps": 0
         }
       ]
     },
     {
       "name": "four_layer_illustrative",
-      "seconds": 42.62585538100029,
-      "mesh_72": {
-        "checks": {
-          "total_downward": 2113.730658524802,
-          "coil_load_per_frame": 1982.4,
-          "reaction_sum": 2113.730621822365,
-          "vertical_residual": -3.670243722808664e-05,
-          "moment_residual": -0.0008092675707302988,
-          "free_residual": 1.4026166172964594e-07,
-          "stabilizer_max_force": 1.3679980833095208e-07,
-          "max_contact_penetration": 0,
-          "max_recovery_mismatch": 2.7755575615628914e-17,
-          "beam_equilibrium": [
-            {
-              "beam": "B1",
-              "force_residual": -8.174728872489823e-06,
-              "moment_residual": -0.00019750572550947254
-            },
-            {
-              "beam": "B2",
-              "force_residual": -9.430010379674059e-06,
-              "moment_residual": -0.0002060533115582075
-            },
-            {
-              "beam": "B3",
-              "force_residual": -9.398373244096092e-06,
-              "moment_residual": -0.0002050392063210893
-            },
-            {
-              "beam": "B4",
-              "force_residual": -8.953171690251338e-06,
-              "moment_residual": -0.00018377441108441417
-            }
-          ],
-          "dofs": 834,
-          "elements": 409,
-          "iterations": 20000,
-          "mesh_divisions": 72,
-          "free_force_residual": 1.4026166172964594e-07,
-          "free_moment_residual": 1.3459488978212475e-08
-        },
-        "solver": [
+      "n": 144,
+      "tag": "std",
+      "checks": {
+        "input_load_downward": 2113.7309803685625,
+        "input_load_moment": 55269.99439826787,
+        "load_force_error": 0.0,
+        "load_moment_error": 7.275957614183426e-12,
+        "total_downward": 2113.7309803685625,
+        "coil_load_per_frame": 1982.4,
+        "reaction_sum": 2113.730980368562,
+        "vertical_residual": -4.547473508864641e-13,
+        "moment_residual": -7.275957614183426e-12,
+        "free_residual": 2.357392059337826e-12,
+        "stabilizer_max_force": 0.0,
+        "max_contact_penetration": 0,
+        "max_recovery_mismatch": 2.7755575615628914e-17,
+        "beam_equilibrium": [
           {
-            "iteration": 20000,
-            "residual": 1.4026166172964594e-07,
-            "active": 25,
-            "energy": -98.1732772183927,
-            "status": "Verified working-set solution",
-            "primal_residual": 0.00028075044802476634,
-            "dual_residual": 0.0005256211275059356,
-            "polished": 1
-          }
-        ],
-        "beams": {
-          "B1": {
-            "peak_stress_psi": 121063.02534233658,
-            "peak_moment_lbf_in": 11552.080517137083,
-            "peak_movement_in": 0.12227384584625815
+            "beam": "B1",
+            "force_residual": -3.019806626980426e-13,
+            "moment_residual": 9.549694368615746e-12
           },
-          "B2": {
-            "peak_stress_psi": 3763.460309896391,
-            "peak_moment_lbf_in": 16612.149024152037,
-            "peak_movement_in": 0.1367998083309521
-          },
-          "B3": {
-            "peak_stress_psi": 7976.677547501945,
-            "peak_moment_lbf_in": 1800.2108547297446,
-            "peak_movement_in": 0.13675506862428483
-          },
-          "B4": {
-            "peak_stress_psi": 2826.085520709808,
-            "peak_moment_lbf_in": 787.4376957798397,
-            "peak_movement_in": 0.136732624771405
-          }
-        },
-        "lifting_reactions_lbf": [
-          1057.8953227653387,
-          1055.835299057026
-        ],
-        "maximum_rod_tension_lbf": 1992.615131642359
-      },
-      "mesh_144": {
-        "checks": {
-          "total_downward": 2113.7313394085663,
-          "coil_load_per_frame": 1982.4,
-          "reaction_sum": 2113.7312803599248,
-          "vertical_residual": -5.904864156036638e-05,
-          "moment_residual": -0.0013023641004110686,
-          "free_residual": 2.1323057808331214e-07,
-          "stabilizer_max_force": 1.368002622936166e-07,
-          "max_contact_penetration": 0,
-          "max_recovery_mismatch": 2.7755575615628914e-17,
-          "beam_equilibrium": [
-            {
-              "beam": "B1",
-              "force_residual": -1.3295377854660728e-05,
-              "moment_residual": -0.00032226465089024714
-            },
-            {
-              "beam": "B2",
-              "force_residual": -1.5135106380625984e-05,
-              "moment_residual": -0.00033041723418136826
-            },
-            {
-              "beam": "B3",
-              "force_residual": -1.5366707366126775e-05,
-              "moment_residual": -0.00033485263429611223
-            },
-            {
-              "beam": "B4",
-              "force_residual": -1.4505299940736904e-05,
-              "moment_residual": -0.0002979347579525893
-            }
-          ],
-          "dofs": 1348,
-          "elements": 666,
-          "iterations": 20000,
-          "mesh_divisions": 144,
-          "free_force_residual": 2.1323057808331214e-07,
-          "free_moment_residual": 4.6949200738916064e-08
-        },
-        "solver": [
           {
-            "iteration": 20000,
-            "residual": 2.1323057808331214e-07,
-            "active": 28,
-            "energy": -98.17289268544768,
-            "status": "Verified working-set solution",
-            "primal_residual": 0.002456036919118998,
-            "dual_residual": 0.010408259460357104,
-            "polished": 4
+            "beam": "B2",
+            "force_residual": -4.831690603168681e-13,
+            "moment_residual": -2.3646862246096134e-11
+          },
+          {
+            "beam": "B3",
+            "force_residual": 3.446132268436486e-13,
+            "moment_residual": 2.5011104298755527e-11
+          },
+          {
+            "beam": "B4",
+            "force_residual": -7.105427357601002e-15,
+            "moment_residual": -2.2737367544323206e-13
           }
         ],
-        "beams": {
-          "B1": {
-            "peak_stress_psi": 121063.02011726273,
-            "peak_moment_lbf_in": 11552.08001854989,
-            "peak_movement_in": 0.12227359909920592
-          },
-          "B2": {
-            "peak_stress_psi": 3763.500537545746,
-            "peak_moment_lbf_in": 16612.326591510515,
-            "peak_movement_in": 0.1368002622936166
-          },
-          "B3": {
-            "peak_stress_psi": 7975.565612488287,
-            "peak_moment_lbf_in": 1799.959908459268,
-            "peak_movement_in": 0.13675552039350541
-          },
-          "B4": {
-            "peak_stress_psi": 2826.543551216929,
-            "peak_moment_lbf_in": 787.5701174102929,
-            "peak_movement_in": 0.1367330832176013
-          }
-        },
-        "lifting_reactions_lbf": [
-          1057.8956240888208,
-          1055.835656271104
-        ],
-        "maximum_rod_tension_lbf": 1992.617189059969
+        "dofs": 1162,
+        "elements": 573,
+        "iterations": 140,
+        "mesh_divisions": 144,
+        "free_force_residual": 2.2737367544323206e-13,
+        "free_moment_residual": 2.357392059337826e-12,
+        "bending_mode": "Simplified planar bending"
       },
-      "refinement": [
+      "reactions": [
+        [
+          "R1",
+          1057.8954807883115
+        ],
+        [
+          "R2",
+          1055.8354995802508
+        ]
+      ],
+      "beams": {
+        "B1": {
+          "peak_stress": {
+            "x": 12.71875,
+            "stress": 121063.0060621057,
+            "side": "left"
+          },
+          "peak_moment": {
+            "x": 12.71875,
+            "M": 11552.078677378173,
+            "side": "right"
+          },
+          "peak_deflection": {
+            "x": 13.904802659637546,
+            "v": -0.12227445844221525,
+            "side": "interior"
+          }
+        },
+        "B2": {
+          "peak_stress": {
+            "x": 28.84375,
+            "stress": 3764.2581961715923,
+            "side": "left"
+          },
+          "peak_moment": {
+            "x": 28.84375,
+            "M": 16615.670944038666,
+            "side": "left"
+          },
+          "peak_deflection": {
+            "x": 3.0,
+            "v": -0.13680114583336941,
+            "side": "right"
+          }
+        },
+        "B3": {
+          "peak_stress": {
+            "x": 28.84375,
+            "stress": 7961.009102570914,
+            "side": "right"
+          },
+          "peak_moment": {
+            "x": 28.84375,
+            "M": 1796.6747325212107,
+            "side": "left"
+          },
+          "peak_deflection": {
+            "x": 3.0,
+            "v": -0.13675638695603742,
+            "side": "right"
+          }
+        },
+        "B4": {
+          "peak_stress": {
+            "x": 28.74857406806812,
+            "stress": 2826.117577975537,
+            "side": "interior"
+          },
+          "peak_moment": {
+            "x": 23.46875,
+            "M": 787.4486235967488,
+            "side": "left"
+          },
+          "peak_deflection": {
+            "x": 3.0,
+            "v": -0.13673394529765492,
+            "side": "right"
+          }
+        }
+      },
+      "rods": [
+        0.0,
+        1992.6145105979276,
+        0.0,
+        24.04996080784361,
+        136.9875040646107,
+        0.0
+      ],
+      "contacts": [
+        1963.4478521155704,
+        1715.6478521155705,
+        247.8,
+        0.0,
+        247.8,
+        0.0,
+        1615.2750289730445,
+        1367.4750289730446,
+        311.14294273705127,
+        63.342942737051274,
+        310.1998250735889,
+        62.399825073588914,
+        247.8,
+        0.0,
+        302.80346759807986,
+        55.003467598079844
+      ],
+      "weights": [
         {
-          "beam": "B1",
-          "quantity": "peak_stress",
-          "coarse": 121063.02534233658,
-          "refined": 121063.02011726273,
-          "change_percent": -4.315994964193322e-06
+          "member": "B1",
+          "name": "Beam 1",
+          "weight": 28.639762543443435,
+          "x": 25.922482324185534,
+          "included": true
         },
         {
-          "beam": "B1",
-          "quantity": "peak_deflection",
-          "coarse": 0.12227384584625815,
-          "refined": 0.12227359909920592,
-          "change_percent": -0.00020179912430215907
+          "member": "B2",
+          "name": "Beam 2",
+          "weight": 49.28657812499998,
+          "x": 26.171875000000007,
+          "included": true
         },
         {
-          "beam": "B2",
-          "quantity": "peak_stress",
-          "coarse": 3763.460309896391,
-          "refined": 3763.500537545746,
-          "change_percent": 0.0010688891619197935
+          "member": "B3",
+          "name": "Beam 3",
+          "weight": 27.822870319354408,
+          "x": 26.4285857210252,
+          "included": true
         },
         {
-          "beam": "B2",
-          "quantity": "peak_deflection",
-          "coarse": 0.1367998083309521,
-          "refined": 0.1368002622936166,
-          "change_percent": 0.0003318434167477553
-        },
+          "member": "B4",
+          "name": "Beam 4",
+          "weight": 19.708770536265725,
+          "x": 23.499998636643095,
+          "included": true
+        }
+      ],
+      "history": [
         {
-          "beam": "B3",
-          "quantity": "peak_stress",
-          "coarse": 7976.677547501945,
-          "refined": 7975.565612488287,
-          "change_percent": -0.013941769997060732
-        },
-        {
-          "beam": "B3",
-          "quantity": "peak_deflection",
-          "coarse": 0.13675506862428483,
-          "refined": 0.13675552039350541,
-          "change_percent": 0.00033034806879356725
-        },
-        {
-          "beam": "B4",
-          "quantity": "peak_stress",
-          "coarse": 2826.085520709808,
-          "refined": 2826.543551216929,
-          "change_percent": 0.01620461524194948
-        },
-        {
-          "beam": "B4",
-          "quantity": "peak_deflection",
-          "coarse": 0.136732624771405,
-          "refined": 0.1367330832176013,
-          "change_percent": 0.0003352854960355659
-        },
-        {
-          "beam": "T1",
-          "quantity": "rod_tension",
-          "coarse": 0.0,
-          "refined": 0.0,
-          "change_percent": 0.0
-        },
-        {
-          "beam": "T2",
-          "quantity": "rod_tension",
-          "coarse": 1992.615131642359,
-          "refined": 1992.617189059969,
-          "change_percent": 0.00010325202558584833
-        },
-        {
-          "beam": "T3",
-          "quantity": "rod_tension",
-          "coarse": 0.0,
-          "refined": 0.0,
-          "change_percent": 0.0
-        },
-        {
-          "beam": "T4",
-          "quantity": "rod_tension",
-          "coarse": 24.052308955846186,
-          "refined": 24.04517095323208,
-          "change_percent": -0.02968580522047076
-        },
-        {
-          "beam": "T5",
-          "quantity": "rod_tension",
-          "coarse": 136.9718903359372,
-          "refined": 137.04051210363238,
-          "change_percent": 0.05007407418566729
-        },
-        {
-          "beam": "T6",
-          "quantity": "rod_tension",
-          "coarse": 0.0,
-          "refined": 0.0,
-          "change_percent": 0.0
+          "iteration": 140,
+          "residual": 2.357392059337826e-12,
+          "active": 27,
+          "energy": -98.17356023531876,
+          "status": "Verified mixed beam/contact solution",
+          "compatibility_error": 2.5939748734952507e-17,
+          "stabilization_used": 0.0,
+          "OSQP_prediction_steps": 0
         }
       ]
     },
     {
-      "name": "blocks",
-      "seconds": 18.752585121001175,
-      "mesh_72": {
-        "checks": {
-          "total_downward": 1053.0166863322495,
-          "coil_load_per_frame": 1000.0,
-          "reaction_sum": 1053.0166793068122,
-          "vertical_residual": -7.025437298580073e-06,
-          "moment_residual": -0.00016753020099713467,
-          "free_residual": 5.9500422366909334e-08,
-          "stabilizer_max_force": 5.950044993078274e-08,
-          "max_contact_penetration": 0,
-          "max_recovery_mismatch": 6.938893903907228e-18,
-          "beam_equilibrium": [
-            {
-              "beam": "B1",
-              "force_residual": -3.298188975264793e-06,
-              "moment_residual": -7.865037775900419e-05
-            },
-            {
-              "beam": "B2",
-              "force_residual": -3.4909458648257896e-06,
-              "moment_residual": -8.335836059814028e-05
-            }
-          ],
-          "dofs": 341,
-          "elements": 166,
-          "iterations": 17250,
-          "mesh_divisions": 72,
-          "free_force_residual": 5.9500422366909334e-08,
-          "free_moment_residual": 5.829401125007072e-09
-        },
-        "solver": [
+      "name": "frame_with_blocks",
+      "n": 72,
+      "tag": "std",
+      "checks": {
+        "input_load_downward": 1053.0165728243771,
+        "input_load_moment": 24875.410448001534,
+        "load_force_error": 0.0,
+        "load_moment_error": 0.0,
+        "total_downward": 1053.0165728243771,
+        "coil_load_per_frame": 1000.0,
+        "reaction_sum": 1053.0165728243774,
+        "vertical_residual": 2.2737367544323206e-13,
+        "moment_residual": 7.275957614183426e-12,
+        "free_residual": 9.094790892616444e-13,
+        "stabilizer_max_force": 0.0,
+        "max_contact_penetration": 0,
+        "max_recovery_mismatch": 6.938893903907228e-18,
+        "beam_equilibrium": [
           {
-            "iteration": 17250,
-            "residual": 5.9500422366909334e-08,
-            "active": 10,
-            "energy": -24.722326162506196,
-            "status": "Verified working-set solution",
-            "primal_residual": 1.342884137223166e-13,
-            "dual_residual": 2.095784071738779e-09,
-            "polished": 1
-          }
-        ],
-        "beams": {
-          "B1": {
-            "peak_stress_psi": 36258.37551647891,
-            "peak_moment_lbf_in": 3459.848060153161,
-            "peak_movement_in": 0.05950523265423451
+            "beam": "B1",
+            "force_residual": 7.460698725481052e-14,
+            "moment_residual": -7.844391802791506e-12
           },
-          "B2": {
-            "peak_stress_psi": 6173.1159283578645,
-            "peak_moment_lbf_in": 5626.537955534512,
-            "peak_movement_in": 0.057234848117147796
-          }
-        },
-        "lifting_reactions_lbf": [
-          535.3302796290733,
-          517.6863996777389
-        ],
-        "maximum_rod_tension_lbf": 999.6454733062144
-      },
-      "mesh_144": {
-        "checks": {
-          "total_downward": 1053.0166865333122,
-          "coil_load_per_frame": 1000.0,
-          "reaction_sum": 1053.0166744407124,
-          "vertical_residual": -1.2092599718016572e-05,
-          "moment_residual": -0.00028791409931727685,
-          "free_residual": 5.991451296205597e-08,
-          "stabilizer_max_force": 5.9500435988727894e-08,
-          "max_contact_penetration": 0,
-          "max_recovery_mismatch": 1.3877787807814457e-17,
-          "beam_equilibrium": [
-            {
-              "beam": "B1",
-              "force_residual": -5.7889090427920564e-06,
-              "moment_residual": -0.00013782548785457038
-            },
-            {
-              "beam": "B2",
-              "force_residual": -6.067388717667654e-06,
-              "moment_residual": -0.00014456714666266635
-            }
-          ],
-          "dofs": 589,
-          "elements": 290,
-          "iterations": 20000,
-          "mesh_divisions": 144,
-          "free_force_residual": 5.991451296205597e-08,
-          "free_moment_residual": 6.1700120574780665e-09
-        },
-        "solver": [
           {
-            "iteration": 20000,
-            "residual": 5.991451296205597e-08,
-            "active": 10,
-            "energy": -24.722314478112533,
-            "status": "Verified working-set solution",
-            "primal_residual": 0.00012471817015825143,
-            "dual_residual": 0.0031203894745723223,
-            "polished": 1
+            "beam": "B2",
+            "force_residual": 4.973799150320701e-14,
+            "moment_residual": 4.774847184307873e-12
           }
         ],
-        "beams": {
-          "B1": {
-            "peak_stress_psi": 36258.35660137957,
-            "peak_moment_lbf_in": 3459.846255235847,
-            "peak_movement_in": 0.05950521872208617
-          },
-          "B2": {
-            "peak_stress_psi": 6173.115153509438,
-            "peak_moment_lbf_in": 5626.537249292456,
-            "peak_movement_in": 0.05723483613430593
-          }
-        },
-        "lifting_reactions_lbf": [
-          535.3302771694443,
-          517.6863972712681
-        ],
-        "maximum_rod_tension_lbf": 999.6454360053427
+        "dofs": 337,
+        "elements": 164,
+        "iterations": 6,
+        "mesh_divisions": 72,
+        "free_force_residual": 2.2737367544323206e-13,
+        "free_moment_residual": 9.094790892616444e-13,
+        "bending_mode": "Simplified planar bending"
       },
-      "refinement": [
+      "reactions": [
+        [
+          "R1",
+          535.3302264073777
+        ],
+        [
+          "R2",
+          517.6863464169995
+        ]
+      ],
+      "beams": {
+        "B1": {
+          "peak_stress": {
+            "x": 8.0,
+            "stress": 36258.37439430009,
+            "side": "left"
+          },
+          "peak_moment": {
+            "x": 8.0,
+            "M": 3459.8479530725713,
+            "side": "left"
+          },
+          "peak_deflection": {
+            "x": 22.11373241301029,
+            "v": -0.05950535803507471,
+            "side": "interior"
+          }
+        },
+        "B2": {
+          "peak_stress": {
+            "x": 27.0,
+            "stress": 6173.130005325728,
+            "side": "right"
+          },
+          "peak_moment": {
+            "x": 27.0,
+            "M": 5626.550786104179,
+            "side": "right"
+          },
+          "peak_deflection": {
+            "x": 23.93962237595213,
+            "v": -0.05723501002089415,
+            "side": "interior"
+          }
+        }
+      },
+      "rods": [
+        0.0,
+        999.654393021055,
+        299.02292826534347,
+        683.5869978513024,
+        0.0
+      ],
+      "contacts": [
+        1294.8114332326315,
+        1094.8114332326315,
+        200.0,
+        0.0,
+        200.0,
+        0.0,
+        200.0,
+        0.0,
+        1113.8276859050693,
+        913.8276859050693
+      ],
+      "weights": [
         {
-          "beam": "B1",
-          "quantity": "peak_stress",
-          "coarse": 36258.37551647891,
-          "refined": 36258.35660137957,
-          "change_percent": -5.216755835671476e-05
+          "member": "B1",
+          "name": "Beam 1",
+          "weight": 22.491520307597796,
+          "x": 24.023233142947685,
+          "included": true
         },
         {
-          "beam": "B1",
-          "quantity": "peak_deflection",
-          "coarse": 0.05950523265423451,
-          "refined": 0.05950521872208617,
-          "change_percent": -2.341332179583867e-05
+          "member": "B2",
+          "name": "Beam 2",
+          "weight": 26.374799999999983,
+          "x": 24.000000000000018,
+          "included": true
+        }
+      ],
+      "history": [
+        {
+          "iteration": 6,
+          "residual": 9.094790892616444e-13,
+          "active": 10,
+          "energy": -24.722392069752463,
+          "status": "Verified mixed beam/contact solution",
+          "compatibility_error": 6.667843360785852e-18,
+          "stabilization_used": 0.0,
+          "OSQP_prediction_steps": 0
+        }
+      ]
+    },
+    {
+      "name": "frame_with_blocks",
+      "n": 144,
+      "tag": "std",
+      "checks": {
+        "input_load_downward": 1053.0166865325314,
+        "input_load_moment": 24875.413176764014,
+        "load_force_error": 0.0,
+        "load_moment_error": 0.0,
+        "total_downward": 1053.0166865325314,
+        "coil_load_per_frame": 1000.0,
+        "reaction_sum": 1053.0166865325314,
+        "vertical_residual": 0.0,
+        "moment_residual": -3.637978807091713e-12,
+        "free_residual": 9.681404983252762e-13,
+        "stabilizer_max_force": 0.0,
+        "max_contact_penetration": 0,
+        "max_recovery_mismatch": 1.3877787807814457e-17,
+        "beam_equilibrium": [
+          {
+            "beam": "B1",
+            "force_residual": -3.552713678800501e-14,
+            "moment_residual": -1.0345502232667059e-11
+          },
+          {
+            "beam": "B2",
+            "force_residual": 1.6342482922482304e-13,
+            "moment_residual": 1.2050804798491299e-11
+          }
+        ],
+        "dofs": 589,
+        "elements": 290,
+        "iterations": 6,
+        "mesh_divisions": 144,
+        "free_force_residual": 2.2737367544323206e-13,
+        "free_moment_residual": 9.681404983252762e-13,
+        "bending_mode": "Simplified planar bending"
+      },
+      "reactions": [
+        [
+          "R1",
+          535.3302832666378
+        ],
+        [
+          "R2",
+          517.6864032658937
+        ]
+      ],
+      "beams": {
+        "B1": {
+          "peak_stress": {
+            "x": 8.0,
+            "stress": 36258.35548762901,
+            "side": "left"
+          },
+          "peak_moment": {
+            "x": 8.0,
+            "M": 3459.846148959499,
+            "side": "right"
+          },
+          "peak_deflection": {
+            "x": 22.11373568238223,
+            "v": -0.059505218354785575,
+            "side": "interior"
+          }
+        },
+        "B2": {
+          "peak_stress": {
+            "x": 27.0,
+            "stress": 6173.115170519547,
+            "side": "left"
+          },
+          "peak_moment": {
+            "x": 27.0,
+            "M": 5626.537264796461,
+            "side": "left"
+          },
+          "peak_deflection": {
+            "x": 23.939624102327365,
+            "v": -0.057234835920118264,
+            "side": "interior"
+          }
+        }
+      },
+      "rods": [
+        0.0,
+        999.6454459879382,
+        299.02655065451813,
+        683.5756535585263,
+        0.0
+      ],
+      "contacts": [
+        1294.8036581376598,
+        1094.8036581376598,
+        200.0,
+        0.0,
+        200.0,
+        0.0,
+        200.0,
+        0.0,
+        1113.818792063323,
+        913.818792063323
+      ],
+      "weights": [
+        {
+          "member": "B1",
+          "name": "Beam 1",
+          "weight": 22.491634015752137,
+          "x": 24.023233015121342,
+          "included": true
         },
         {
-          "beam": "B2",
-          "quantity": "peak_stress",
-          "coarse": 6173.1159283578645,
-          "refined": 6173.115153509438,
-          "change_percent": -1.255198400651443e-05
-        },
+          "member": "B2",
+          "name": "Beam 2",
+          "weight": 26.37480000000004,
+          "x": 23.99999999999997,
+          "included": true
+        }
+      ],
+      "history": [
         {
-          "beam": "B2",
-          "quantity": "peak_deflection",
-          "coarse": 0.057234848117147796,
-          "refined": 0.05723483613430593,
-          "change_percent": -2.0936273559831408e-05
-        },
-        {
-          "beam": "T1",
-          "quantity": "rod_tension",
-          "coarse": 0.0,
-          "refined": 0.0,
-          "change_percent": 0.0
-        },
-        {
-          "beam": "T2",
-          "quantity": "rod_tension",
-          "coarse": 999.6454733062144,
-          "refined": 999.6454360053427,
-          "change_percent": -3.7314101904895332e-06
-        },
-        {
-          "beam": "T3",
-          "quantity": "rod_tension",
-          "coarse": 299.02666491715746,
-          "refined": 299.0265587915478,
-          "change_percent": -3.549036248707062e-05
-        },
-        {
-          "beam": "T4",
-          "quantity": "rod_tension",
-          "coarse": 683.575558943868,
-          "refined": 683.5756353569844,
-          "change_percent": 1.1178443532933705e-05
-        },
-        {
-          "beam": "T5",
-          "quantity": "rod_tension",
-          "coarse": 0.0,
-          "refined": 0.0,
-          "change_percent": 0.0
+          "iteration": 6,
+          "residual": 9.681404983252762e-13,
+          "active": 10,
+          "energy": -24.722313880106103,
+          "status": "Verified mixed beam/contact solution",
+          "compatibility_error": 6.667843360785852e-18,
+          "stabilization_used": 0.0,
+          "OSQP_prediction_steps": 0
         }
       ]
     },
     {
       "name": "partial_length_welded",
-      "seconds": 22.143438742998114,
-      "mesh_72": {
-        "checks": {
-          "total_downward": 1090.9124914848867,
-          "coil_load_per_frame": 1000.0,
-          "reaction_sum": 1090.9124905717847,
-          "vertical_residual": -9.131019851338351e-07,
-          "moment_residual": -2.4650242266943678e-05,
-          "free_residual": 8.01912916625902e-09,
-          "stabilizer_max_force": 7.554525591495609e-09,
-          "max_contact_penetration": 0,
-          "max_recovery_mismatch": 1.734723475976807e-18,
-          "beam_equilibrium": [
-            {
-              "beam": "B1",
-              "force_residual": -4.462385874148822e-07,
-              "moment_residual": -1.2046305755575304e-05
-            },
-            {
-              "beam": "B2",
-              "force_residual": -4.43824543339133e-07,
-              "moment_residual": -1.1981884313172486e-05
-            }
-          ],
-          "dofs": 356,
-          "elements": 174,
-          "iterations": 7525,
-          "mesh_divisions": 72,
-          "free_force_residual": 8.01912916625902e-09,
-          "free_moment_residual": 5.284320134246734e-10
-        },
-        "solver": [
+      "n": 72,
+      "tag": "std",
+      "checks": {
+        "input_load_downward": 1090.912443517983,
+        "input_load_moment": 29454.635974985544,
+        "load_force_error": 0.0,
+        "load_moment_error": 0.0,
+        "total_downward": 1090.912443517983,
+        "coil_load_per_frame": 1000.0,
+        "reaction_sum": 1090.9124435179833,
+        "vertical_residual": 2.2737367544323206e-13,
+        "moment_residual": 7.275957614183426e-12,
+        "free_residual": 9.100567521791447e-13,
+        "stabilizer_max_force": 0.0,
+        "max_contact_penetration": 0,
+        "max_recovery_mismatch": 1.734723475976807e-18,
+        "beam_equilibrium": [
           {
-            "iteration": 7525,
-            "residual": 8.01912916625902e-09,
-            "active": 11,
-            "energy": -3.1118043446115418,
-            "status": "Verified working-set solution",
-            "primal_residual": 1.0758972906459237e-18,
-            "dual_residual": 7.741650576497495e-13,
-            "polished": 1
-          }
-        ],
-        "beams": {
-          "B1": {
-            "peak_stress_psi": 2431.483588501176,
-            "peak_moment_lbf_in": 7556.32861901817,
-            "peak_movement_in": 0.007554525591495611
+            "beam": "B1",
+            "force_residual": 2.5579538487363607e-13,
+            "moment_residual": 9.777068044058979e-12
           },
-          "B2": {
-            "peak_stress_psi": 1803.967325505689,
-            "peak_moment_lbf_in": 337.4446099009561,
-            "peak_movement_in": 0.007541467184277934
-          }
-        },
-        "lifting_reactions_lbf": [
-          545.4562452858235,
-          545.4562452859612
-        ],
-        "maximum_rod_tension_lbf": 52.4534916462089
-      },
-      "mesh_144": {
-        "checks": {
-          "total_downward": 1090.9125531372456,
-          "coil_load_per_frame": 1000.0,
-          "reaction_sum": 1090.9125515710066,
-          "vertical_residual": -1.5662390069337562e-06,
-          "moment_residual": -4.2269133700756356e-05,
-          "free_residual": 8.02370775376815e-09,
-          "stabilizer_max_force": 7.55451272211145e-09,
-          "max_contact_penetration": 0,
-          "max_recovery_mismatch": 1.734723475976807e-18,
-          "beam_equilibrium": [
-            {
-              "beam": "B1",
-              "force_residual": -7.708767952863127e-07,
-              "moment_residual": -2.0794985630345764e-05
-            },
-            {
-              "beam": "B2",
-              "force_residual": -7.723232897660637e-07,
-              "moment_residual": -2.085209507640684e-05
-            }
-          ],
-          "dofs": 616,
-          "elements": 304,
-          "iterations": 6200,
-          "mesh_divisions": 144,
-          "free_force_residual": 8.02370775376815e-09,
-          "free_moment_residual": 7.67312985719415e-10
-        },
-        "solver": [
           {
-            "iteration": 6200,
-            "residual": 8.02370775376815e-09,
-            "active": 11,
-            "energy": -3.111796859011516,
-            "status": "Verified working-set solution",
-            "primal_residual": 2.992397996059992e-16,
-            "dual_residual": 7.103881670488604e-11,
-            "polished": 1
+            "beam": "B2",
+            "force_residual": 1.4210854715202004e-14,
+            "moment_residual": 3.410605131648481e-13
           }
         ],
-        "beams": {
-          "B1": {
-            "peak_stress_psi": 2431.4828507227558,
-            "peak_moment_lbf_in": 7556.323841432193,
-            "peak_movement_in": 0.007554512722111451
-          },
-          "B2": {
-            "peak_stress_psi": 1806.9111424614323,
-            "peak_moment_lbf_in": 337.44438525418667,
-            "peak_movement_in": 0.007541454629437515
-          }
-        },
-        "lifting_reactions_lbf": [
-          545.4562757851245,
-          545.4562757858821
-        ],
-        "maximum_rod_tension_lbf": 52.453253522364946
+        "dofs": 308,
+        "elements": 150,
+        "iterations": 3,
+        "mesh_divisions": 72,
+        "free_force_residual": 8.837375276016246e-14,
+        "free_moment_residual": 9.100567521791447e-13,
+        "bending_mode": "Simplified planar bending"
       },
-      "refinement": [
-        {
-          "beam": "B1",
-          "quantity": "peak_stress",
-          "coarse": 2431.483588501176,
-          "refined": 2431.4828507227558,
-          "change_percent": -3.0342735924472703e-05
+      "reactions": [
+        [
+          "R1",
+          545.4562217589915
+        ],
+        [
+          "R2",
+          545.4562217589917
+        ]
+      ],
+      "beams": {
+        "B1": {
+          "peak_stress": {
+            "x": 31.739779691161825,
+            "stress": 2431.482860668588,
+            "side": "interior"
+          },
+          "peak_moment": {
+            "x": 21.0,
+            "M": 7556.326379391843,
+            "side": "left"
+          },
+          "peak_deflection": {
+            "x": 26.98334300037847,
+            "v": -0.007554560896135818,
+            "side": "interior"
+          }
         },
-        {
-          "beam": "B1",
-          "quantity": "peak_deflection",
-          "coarse": 0.007554525591495611,
-          "refined": 0.007554512722111451,
-          "change_percent": -0.00017035359702600422
-        },
-        {
-          "beam": "B2",
-          "quantity": "peak_stress",
-          "coarse": 1803.967325505689,
-          "refined": 1806.9111424614323,
-          "change_percent": 0.16291985181591304
-        },
-        {
-          "beam": "B2",
-          "quantity": "peak_deflection",
-          "coarse": 0.007541467184277934,
-          "refined": 0.007541454629437515,
-          "change_percent": -0.0001664777027235183
-        },
-        {
-          "beam": "T1",
-          "quantity": "rod_tension",
-          "coarse": 0.0,
-          "refined": 0.0,
-          "change_percent": 0.0
-        },
-        {
-          "beam": "T2",
-          "quantity": "rod_tension",
-          "coarse": 52.45349164614762,
-          "refined": 52.45325352224821,
-          "change_percent": -0.0004539735543889226
-        },
-        {
-          "beam": "T3",
-          "quantity": "rod_tension",
-          "coarse": 22.516960663660655,
-          "refined": 22.51641828748105,
-          "change_percent": -0.002408803090620808
-        },
-        {
-          "beam": "T4",
-          "quantity": "rod_tension",
-          "coarse": 52.4534916462089,
-          "refined": 52.453253522364946,
-          "change_percent": -0.0004539734486732971
-        },
-        {
-          "beam": "T5",
-          "quantity": "rod_tension",
-          "coarse": 0.0,
-          "refined": 0.0,
-          "change_percent": 0.0
+        "B2": {
+          "peak_stress": {
+            "x": 21.06040173789638,
+            "stress": 1806.9310955219394,
+            "side": "interior"
+          },
+          "peak_moment": {
+            "x": 27.0,
+            "M": 337.44573977270295,
+            "side": "left"
+          },
+          "peak_deflection": {
+            "x": 27.0,
+            "v": -0.007541499618769632,
+            "side": "left"
+          }
         }
-      ]
-    }
-  ],
-  "scope": "Implementation checks of nominal elastic planar beam response. These do not qualify a shipping design.",
-  "analytical_references": [
-    {
-      "name": "central_point_load",
-      "closed_form_deflection_in": 0.04015448275862069,
-      "computed_deflection_in": 0.04015448275234559,
-      "relative_error": 1.5627409455111122e-10,
-      "reactions_lbf": [
-        499.9999999010888,
-        499.999999901087
+      },
+      "rods": [
+        0.0,
+        52.45346773664632,
+        22.516757963047993,
+        52.45346773664635,
+        0.0
+      ],
+      "contacts": [
+        308.46607029865646,
+        58.46607029865646,
+        265.7453561034686,
+        15.745356103468621,
+        265.7453561034687,
+        15.745356103468655,
+        308.46607029865646,
+        58.466070298656476
+      ],
+      "weights": [
+        {
+          "member": "B1",
+          "name": "Beam 1",
+          "weight": 66.3894848433741,
+          "x": 27.000000000000004,
+          "included": true
+        },
+        {
+          "member": "B2",
+          "name": "Beam 2",
+          "weight": 20.999159367909556,
+          "x": 26.99999999999999,
+          "included": true
+        }
+      ],
+      "history": [
+        {
+          "iteration": 3,
+          "residual": 9.100567521791447e-13,
+          "active": 11,
+          "energy": -3.11181671136012,
+          "status": "Verified mixed beam/contact solution",
+          "compatibility_error": 8.228925082575528e-19,
+          "stabilization_used": 0.0,
+          "OSQP_prediction_steps": 0
+        }
       ]
     },
     {
-      "name": "uniform_load",
-      "closed_form_deflection_in": 0.025042758620689654,
-      "computed_deflection_in": 0.02504275861669579,
-      "relative_error": 1.594818018084731e-10,
-      "reactions_lbf": [
-        499.9999999367101,
-        499.99999993670644
+      "name": "partial_length_welded",
+      "n": 144,
+      "tag": "std",
+      "checks": {
+        "input_load_downward": 1090.912445068127,
+        "input_load_moment": 29454.63601683943,
+        "load_force_error": 2.2737367544323206e-13,
+        "load_moment_error": 0.0,
+        "total_downward": 1090.912445068127,
+        "coil_load_per_frame": 1000.0,
+        "reaction_sum": 1090.912445068127,
+        "vertical_residual": 0.0,
+        "moment_residual": -3.637978807091713e-12,
+        "free_residual": 1.3495905781812922e-12,
+        "stabilizer_max_force": 0.0,
+        "max_contact_penetration": 0,
+        "max_recovery_mismatch": 1.734723475976807e-18,
+        "beam_equilibrium": [
+          {
+            "beam": "B1",
+            "force_residual": 1.5631940186722204e-13,
+            "moment_residual": -8.185452315956354e-12
+          },
+          {
+            "beam": "B2",
+            "force_residual": 0.0,
+            "moment_residual": 4.547473508864641e-13
+          }
+        ],
+        "dofs": 560,
+        "elements": 276,
+        "iterations": 3,
+        "mesh_divisions": 144,
+        "free_force_residual": 8.837375276016246e-14,
+        "free_moment_residual": 1.3495905781812922e-12,
+        "bending_mode": "Simplified planar bending"
+      },
+      "reactions": [
+        [
+          "R1",
+          545.4562225340635
+        ],
+        [
+          "R2",
+          545.4562225340635
+        ]
+      ],
+      "beams": {
+        "B1": {
+          "peak_stress": {
+            "x": 31.739777907246076,
+            "stress": 2431.48241850213,
+            "side": "interior"
+          },
+          "peak_moment": {
+            "x": 33.0,
+            "M": 7556.322387652194,
+            "side": "left"
+          },
+          "peak_deflection": {
+            "x": 26.98334343072437,
+            "v": -0.007554559298659373,
+            "side": "interior"
+          }
+        },
+        "B2": {
+          "peak_stress": {
+            "x": 21.060401823470862,
+            "stress": 1806.9241334612761,
+            "side": "interior"
+          },
+          "peak_moment": {
+            "x": 27.0,
+            "M": 337.44555253378013,
+            "side": "left"
+          },
+          "peak_deflection": {
+            "x": 27.0,
+            "v": -0.007541498347933103,
+            "side": "left"
+          }
+        }
+      },
+      "rods": [
+        0.0,
+        52.45316178182535,
+        22.5161949951728,
+        52.45316178182536,
+        0.0
+      ],
+      "contacts": [
+        308.4660676814842,
+        58.46606768148425,
+        265.7447716694183,
+        15.74477166941831,
+        265.7447716694183,
+        15.744771669418297,
+        308.4660676814843,
+        58.46606768148425
+      ],
+      "weights": [
+        {
+          "member": "B1",
+          "name": "Beam 1",
+          "weight": 66.38948561844607,
+          "x": 27.000000000000032,
+          "included": true
+        },
+        {
+          "member": "B2",
+          "name": "Beam 2",
+          "weight": 20.999160142981605,
+          "x": 26.99999999999999,
+          "included": true
+        }
+      ],
+      "history": [
+        {
+          "iteration": 3,
+          "residual": 1.3495905781812922e-12,
+          "active": 11,
+          "energy": -3.111815468736132,
+          "status": "Verified mixed beam/contact solution",
+          "compatibility_error": 8.004461351553138e-19,
+          "stabilization_used": 0.0,
+          "OSQP_prediction_steps": 0
+        }
+      ]
+    },
+    {
+      "name": "two_layer_frame",
+      "n": 72,
+      "tag": "std",
+      "checks": {
+        "input_load_downward": 1051.1907199436598,
+        "input_load_moment": 25228.577278647834,
+        "load_force_error": 0.0,
+        "load_moment_error": 0.0,
+        "total_downward": 1051.1907199436598,
+        "coil_load_per_frame": 1000.0,
+        "reaction_sum": 1051.1907199436596,
+        "vertical_residual": -2.2737367544323206e-13,
+        "moment_residual": -3.637978807091713e-12,
+        "free_residual": 5.532466845759032e-13,
+        "stabilizer_max_force": 0.0,
+        "max_contact_penetration": 0,
+        "max_recovery_mismatch": 6.938893903907228e-18,
+        "beam_equilibrium": [
+          {
+            "beam": "B1",
+            "force_residual": -2.2382096176443156e-13,
+            "moment_residual": -1.261923898709938e-11
+          },
+          {
+            "beam": "B2",
+            "force_residual": 2.4868995751603507e-14,
+            "moment_residual": 1.7053025658242404e-13
+          }
+        ],
+        "dofs": 344,
+        "elements": 168,
+        "iterations": 5,
+        "mesh_divisions": 72,
+        "free_force_residual": 1.1368683772161603e-13,
+        "free_moment_residual": 5.532466845759032e-13,
+        "bending_mode": "Simplified planar bending"
+      },
+      "reactions": [
+        [
+          "R1",
+          525.5953599718298
+        ],
+        [
+          "R2",
+          525.5953599718298
+        ]
+      ],
+      "beams": {
+        "B1": {
+          "peak_stress": {
+            "x": 30.0,
+            "stress": 25780.02782651911,
+            "side": "left"
+          },
+          "peak_moment": {
+            "x": 30.0,
+            "M": 3731.1429513605894,
+            "side": "left"
+          },
+          "peak_deflection": {
+            "x": 23.93861520987697,
+            "v": -0.0543326846194094,
+            "side": "interior"
+          }
+        },
+        "B2": {
+          "peak_stress": {
+            "x": 18.024820595195084,
+            "stress": 15715.12904313045,
+            "side": "interior"
+          },
+          "peak_moment": {
+            "x": 24.0,
+            "M": 2567.500624274776,
+            "side": "left"
+          },
+          "peak_deflection": {
+            "x": 24.0,
+            "v": -0.054277488303715496,
+            "side": "left"
+          }
+        }
+      },
+      "rods": [
+        0.0,
+        351.0709703444022,
+        94.95598404386178,
+        351.07097034440227,
+        0.0
+      ],
+      "contacts": [
+        659.048542406707,
+        409.0485424067071,
+        250.0,
+        0.0,
+        250.0,
+        0.0,
+        659.0485424067072,
+        409.0485424067071
+      ],
+      "weights": [
+        {
+          "member": "B1",
+          "name": "Beam 1",
+          "weight": 26.667760556212453,
+          "x": 23.99999999999998,
+          "included": true
+        },
+        {
+          "member": "B2",
+          "name": "Beam 2",
+          "weight": 20.99916008074787,
+          "x": 24.000000000000014,
+          "included": true
+        }
+      ],
+      "history": [
+        {
+          "iteration": 5,
+          "residual": 5.532466845759032e-13,
+          "active": 9,
+          "energy": -21.13543869153271,
+          "status": "Verified mixed beam/contact solution",
+          "compatibility_error": 5.908901840045999e-18,
+          "stabilization_used": 0.0,
+          "OSQP_prediction_steps": 0
+        }
+      ]
+    },
+    {
+      "name": "two_layer_frame",
+      "n": 144,
+      "tag": "std",
+      "checks": {
+        "input_load_downward": 1051.190720086746,
+        "input_load_moment": 25228.577282081907,
+        "load_force_error": 2.2737367544323206e-13,
+        "load_moment_error": 0.0,
+        "total_downward": 1051.190720086746,
+        "coil_load_per_frame": 1000.0,
+        "reaction_sum": 1051.1907200867463,
+        "vertical_residual": 2.2737367544323206e-13,
+        "moment_residual": 0.0,
+        "free_residual": 6.248781873885445e-13,
+        "stabilizer_max_force": 0.0,
+        "max_contact_penetration": 0,
+        "max_recovery_mismatch": 1.3877787807814457e-17,
+        "beam_equilibrium": [
+          {
+            "beam": "B1",
+            "force_residual": -2.3092638912203256e-13,
+            "moment_residual": -4.661160346586257e-12
+          },
+          {
+            "beam": "B2",
+            "force_residual": 1.7763568394002505e-14,
+            "moment_residual": -9.663381206337363e-13
+          }
+        ],
+        "dofs": 604,
+        "elements": 298,
+        "iterations": 5,
+        "mesh_divisions": 144,
+        "free_force_residual": 8.97615315409439e-14,
+        "free_moment_residual": 6.248781873885445e-13,
+        "bending_mode": "Simplified planar bending"
+      },
+      "reactions": [
+        [
+          "R1",
+          525.5953600433731
+        ],
+        [
+          "R2",
+          525.595360043373
+        ]
+      ],
+      "beams": {
+        "B1": {
+          "peak_stress": {
+            "x": 30.0,
+            "stress": 25780.021207727976,
+            "side": "left"
+          },
+          "peak_moment": {
+            "x": 30.0,
+            "M": 3731.141993423071,
+            "side": "left"
+          },
+          "peak_deflection": {
+            "x": 23.93861520976763,
+            "v": -0.05433267573872607,
+            "side": "interior"
+          }
+        },
+        "B2": {
+          "peak_stress": {
+            "x": 18.024820613470567,
+            "stress": 15715.12239799023,
+            "side": "interior"
+          },
+          "peak_moment": {
+            "x": 24.0,
+            "M": 2567.5006230821496,
+            "side": "left"
+          },
+          "peak_deflection": {
+            "x": 24.0,
+            "v": -0.05427747942290237,
+            "side": "right"
+          }
+        }
+      },
+      "rods": [
+        0.0,
+        351.07096971346505,
+        94.95598426676203,
+        351.070969713465,
+        0.0
+      ],
+      "contacts": [
+        659.0485419229916,
+        409.04854192299166,
+        250.0,
+        0.0,
+        250.0,
+        0.0,
+        659.0485419229916,
+        409.04854192299155
+      ],
+      "weights": [
+        {
+          "member": "B1",
+          "name": "Beam 1",
+          "weight": 26.667760627755666,
+          "x": 24.00000000000001,
+          "included": true
+        },
+        {
+          "member": "B2",
+          "name": "Beam 2",
+          "weight": 20.99916015229112,
+          "x": 24.000000000000018,
+          "included": true
+        }
+      ],
+      "history": [
+        {
+          "iteration": 5,
+          "residual": 6.248781873885445e-13,
+          "active": 9,
+          "energy": -21.135431493690213,
+          "status": "Verified mixed beam/contact solution",
+          "compatibility_error": 6.362911499774304e-18,
+          "stabilization_used": 0.0,
+          "OSQP_prediction_steps": 0
+        }
       ]
     }
-  ],
-  "developer_tools": {
-    "node": "24.22.1",
-    "jsdom": "31.0.0",
-    "katex": "0.19.1"
-  }
+  ]
 }

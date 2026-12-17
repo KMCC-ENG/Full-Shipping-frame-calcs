@@ -1,0 +1,1 @@
+Passed. Fraction entry, original frame inputs, three project records, download, reload, upload and recalculation.

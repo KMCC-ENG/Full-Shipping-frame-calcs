@@ -1,0 +1,4 @@
+64 spans passed, 320 applied forces. Maximum absolute errors
+reaction_lbf = 4.54747e-13
+moment_lbf_in = 1.09139e-11
+stress_psi = 7.27596e-12

@@ -1,39 +1,52 @@
-# Verification record — 6 November 2026
+# Phase 2 verification · 17 December 2026
 
-This record concerns implementation of a nominal elastic planar beam/contact model. It is not a lifting-design qualification. Example geometry is illustrative.
+The Phase 2 source was built from the Phase 1 package with SHA-256 `fb573bd6e267d7a6c44124fb51ec8622948f319e134933a523a589895118a986`. The beam, contact, equilibrium and section engines are unchanged. The CG and tube calculation equations are also unchanged. The [previous engineering checks](PHASE1.md) describe the assumptions and limits of those calculations.
 
-## Analytical comparisons
+## Workflow checks
 
-The reference beam is simply supported over 48 in with total downward load 1,000 lbf, E=29,000,000 psi, I=2 in⁴, effective shear area 2.5 in² and nu=0.30. Both bending and shear deflection are included. The second member in these fixtures is unloaded and independent.
+All 311 Python tests and 37 subtests passed. The Chromium workflow and section editor checks also passed.
 
-| Reference | Closed-form movement (in) | Computed movement (in) | Relative error |
-| --- | ---: | ---: | ---: |
-| central_point_load | 0.0401544828 | 0.0401544828 | 1.56e-10 |
-| uniform_load | 0.0250427586 | 0.0250427586 | 1.59e-10 |
+| Area | Checks performed |
+| --- | --- |
+| Projects | Create, download, upload, close, cancel closing, re-open, isolate sessions, reject invalid and duplicate records. |
+| Calculation records | Save in place, Save As, rename, duplicate, confirm or cancel deletion, and open saved records without transferring inputs between calculators. |
+| Drafts | Restore blank dimensions, non-sequential IDs, hidden load positions, mixed point and uniform forces, rod radius mode and unfinished section polylines. |
+| Decimal fields | Enter signed fractions and decimals, normalize after Enter or blur, check bounds and invalid denominators, keep step buttons and reset invalid text. |
+| Frame controls | Start new components at 0°, preserve existing rotations, keep frame save and upload functions, and independently edit duplicates at their initial coordinates. |
+| File fidelity | A Chromium run imported a legacy frame with different mesh, bending, shear and weight-sharing settings from the initial editor. Every saved input matched the uploaded design. Frame results matched after downloading, refreshing and reopening the project. |
+| Calculation accuracy | Repeated the nominal mechanics regression suite and the separate statics checks for 64 simply supported spans and 320 applied loads. |
 
-Both cases returned approximately 500 lbf per lifting point. An off-centre point load at x=12 in returned 750/250 lbf, and its incompatible equal-reaction option was rejected. A resultant outside the lifting-hole interval is rejected if it requires a downward chain force.
+An early browser check detected stale checkboxes after importing a design. The editor now explicitly initializes the new model controls. A browser regression exercises this path because the Python widget simulator alone did not expose the issue.
 
-## Cut-frame mesh checks
+## Reproduction
 
-Each example was solved with 72 and 144 nominal divisions, with extra stations inserted at geometry and force changes. The maximum change in peak nominal bending stress across these examples was below 0.2%. This is a check of these examples; use the app's mesh comparison for every new layout.
+Install the runtime dependencies as described in the [project guide](../README.md). The Python checks and independent span comparison run from the application folder.
 
-| Example | Elements at 144 divisions | Largest beam peak-stress change | Vertical residual (lbf) | Moment residual (lbf·in) |
-| --- | ---: | ---: | ---: | ---: |
-| two_layer | 314 | 0.00117% | -1.15e-05 | -0.000277 |
-| four_layer_illustrative | 666 | 0.01620% | -5.9e-05 | -0.0013 |
-| blocks | 290 | 0.00005% | -1.21e-05 | -0.000288 |
-| partial_length_welded | 304 | 0.16292% | -1.57e-06 | -4.23e-05 |
+```sh
+python -m pip install pytest
+python -m pytest -q
+python verification/check_spans.py
+```
 
-Detailed per-beam stress/deflection values, rod-tension changes, contact-solver records, equilibrium residuals and tested Python/package versions are in `verification.json`. Beam-bearing and rod forces satisfy their unilateral contact/finite-stiffness compatibility checks. End-displacement integration agrees with the element-end solution.
+The section editor checks use Node.js and jsdom.
 
-The illustrative four-layer example exceeds the default frame yield strength. The UI flags that; linear elastic stresses/deformations are not a plastic-capacity calculation.
+```sh
+npm --prefix tests install
+npm --prefix tests test
+```
 
-## Test coverage and interface checks
+The optional Chromium workflow check runs against a local instance launched with `python -m streamlit run app.py`. Run it from a second terminal in the same folder.
 
-The Python suite covers analytic section/beam results, cut material, bearing alignment in section depth, partial-length welded components, finite rod stiffness, opening/closing contact, rectangular-pad engagement, asymmetric/equal lifting reactions, downward chain-reaction rejection, mesh changes, active 2/3/4/5-layer cases, save/load validation, input controls, section-editor mounting and the worked worksheet.
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+python verification/check_browser.py
+```
 
-The section sketcher is tested locally in a JavaScript DOM: numerical and mouse geometry, material subtraction, closed outlines, arcs, fillets, snap/ortho, dragging, transforms, pan/zoom, undo/redo and model-change emission. All 98 formulas generated by the four-layer worksheet were parsed successfully with KaTeX. SVG frame/section/FBD images were rendered and inspected locally.
+Node and Playwright are only needed for the corresponding developer checks. The runtime dependency list is unchanged. The test environment used Linux, Python 3.12.16, Streamlit 1.68.0 and Chromium. The Windows batch launcher was retained from Phase 1 and was not executed on Windows during these checks.
 
-The full app was not visually exercised in a live browser. Automatic approval review rejected the external cloud-browser preview because it could transmit frame data; local Streamlit AppTest and DOM tests were used instead. These tests do not replace inspection of the deployed app on the user's browser.
+## Records
 
-Final Python suite: **21 passed**. The JavaScript sketcher checks also passed. Check outputs accompany this record. No external deployment or GitHub repository modification was performed.
+See python_checks.txt, browser_checks.txt, sketcher_checks.txt and span_checks.txt for Phase 2 runs. The files verification.json and formula_checks.txt preserve the Phase 1 example calculations and equation syntax checks. The four reference designs in tests/fixtures are for automated tests. The project and frame menus do not load these designs. The file source_manifest.json lists the SHA-256 of every distributed file except itself.
+
+A saved calculation stores its editable inputs. The app recalculates results on opening, subject to complete inputs and model validation. A project file is neither a permanent calculation report nor an approval of its design. Retain the software revision and any required calculation records with the project.
